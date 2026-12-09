@@ -267,6 +267,11 @@ td {
         overflow-wrap: anywhere
     }
 
+    td.tags {
+        min-width: 6em;
+        overflow-wrap: normal
+    }
+
     /* A problem id is one piece: it moves whole or not at all. */
     td.problemId {
         white-space: nowrap;

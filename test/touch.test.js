@@ -47,3 +47,15 @@ test("the narrow-screen rule that lets a date wrap beats the one that keeps it o
 test("the mouse layout does not take the touch sizes", () => {
   assert.ok(!/min-height:\s*36px/.test(css.replace(touchBlock(), "")));
 });
+
+// The narrow-screen rule lets any cell break inside a word, so a tags column
+// squeezed to a few pixels became a stack of single letters, 480px tall for one
+// problem. Tags keep to word breaks and the table scrolls sideways instead.
+test("the narrow-screen block keeps tags from breaking inside a word", () => {
+  const narrow = css.slice(css.indexOf("@media only screen and (max-width: 600px)"));
+  const rule = /td\.tags\s*\{([^}]*)\}/.exec(narrow);
+  assert.ok(rule, "the narrow-screen block has a rule for td.tags");
+  assert.match(rule[1], /overflow-wrap:\s*normal/);
+  assert.match(rule[1], /min-width:\s*\d/);
+  assert.ok(narrow.indexOf("td.tags") > narrow.indexOf("overflow-wrap: anywhere"), "it comes after the rule it overrides");
+});
