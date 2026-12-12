@@ -74,3 +74,15 @@ test("the narrow-screen block shrinks the headers and lets the table into the pa
   assert.ok(scroll, "the narrow-screen block has a rule for .table-scroll");
   assert.match(scroll[1], /margin:\s*0 -8px/);
 });
+
+// Between a phone and a laptop the table kept the 23px of the page, and its narrowest
+// width, set by the headers and the tags column, was 750px in English and 930px in
+// Russian with the tags on: it scrolled sideways on every tablet. Measured in a browser
+// every pixel from 600 to 1000, in both languages, with and without tags, for every sort.
+test("the table is smaller between the phone and the laptop widths", () => {
+  const block = /@media only screen and \(min-width: (\d+)px\) and \(max-width: (\d+)px\)\s*\{\s*table\s*\{([^}]*)\}/.exec(css);
+  assert.ok(block, "the stylesheet has a block for the widths above the phone rule");
+  assert.equal(Number(block[1]), 601, "it starts where the phone rule stops");
+  assert.ok(Number(block[2]) >= 940, "it reaches the width the widest table needs");
+  assert.ok(Number(/font-size:\s*(\d+)px/.exec(block[3])?.[1]) <= 14);
+});

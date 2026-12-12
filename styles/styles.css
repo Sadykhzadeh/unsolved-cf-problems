@@ -301,6 +301,13 @@ td {
     }
 }
 
+/* The table at the page's size is 750 to 930px wide, tags on and in Russian. */
+@media only screen and (min-width: 601px) and (max-width: 960px) {
+    table {
+        font-size: 14px
+    }
+}
+
 /* A finger needs more than the text's own height: the small buttons, links,
    fields and labels get a 36px row, the boxes a bigger square, and the button
    that hides a row a wider one. The bars of the rating strip stay as they are,
