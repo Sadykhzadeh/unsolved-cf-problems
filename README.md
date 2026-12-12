@@ -61,7 +61,8 @@ Every problem a Codeforces user has tried and not solved, in one table.
   Hovering a problem id says how many problems of its contest are solved.
 - Shows the unsolved problems by rating as a strip of bars above the list: a
   click on a band keeps only its hundred ratings, and a click on the chosen band
-  again clears it. The bands are buttons, so Tab and Enter or Space do the same.
+  again clears it. The bands are buttons: Tab reaches the strip once, the arrow keys,
+  Home and End move along it, and Enter or Space choose a band.
 - Shows or hides the problem tags without reloading anything.
 - Copies the list on screen as a Markdown table, or downloads it as CSV; both
   follow the filters and the sort, and the CSV opens in a spreadsheet with

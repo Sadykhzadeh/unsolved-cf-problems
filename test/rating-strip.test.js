@@ -19,6 +19,9 @@ const element = (tag) => ({
   append(...nodes) {
     this.children.push(...nodes);
   },
+  focus() {
+    globalThis.focused = this;
+  },
   closest(selector) {
     return selector === "button.rating-band" && this.tag === "button" ? this : null;
   },
@@ -52,7 +55,12 @@ const page = (rows, { about = false } = {}) => {
     syncUrl: () => counts.synced++,
   });
   const bandAt = (from) => elements.ratingBars.children.find((band) => band.dataset.from === String(from));
-  return { strip, elements, counts, bandAt, click: (band) => listeners.click({ target: band }) };
+  const press = (band, key) => {
+    const event = { key, target: band, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    listeners.keydown(event);
+    return event;
+  };
+  return { strip, elements, counts, bandAt, click: (band) => listeners.click({ target: band }), press };
 };
 
 const rows = [{ rating: 1500 }, { rating: 1520 }, { rating: 1700 }, { rating: undefined }];
@@ -97,4 +105,47 @@ test("the strip stays hidden while the about page is open or no problem is rated
   const unrated = page([{ rating: undefined }]);
   unrated.strip.show();
   assert.equal(unrated.elements.ratingStrip.hidden, true);
+});
+
+// Twenty-seven bands (800 to 3500) were twenty-seven Tab stops between the filters and
+// the table. The strip is one stop, and the arrow keys move along it.
+const stops = (view) => view.elements.ratingBars.children.filter((band) => band.tabIndex === 0).map((band) => band.dataset.from);
+
+test("the strip is one Tab stop, on the first band, and the arrow keys move it along the bands", () => {
+  const view = page(rows);
+  view.strip.show();
+  assert.deepEqual(stops(view), ["1500"]);
+  assert.ok(view.elements.ratingBars.children.every((band) => band.tabIndex === 0 || band.tabIndex === -1));
+  assert.equal(view.press(view.bandAt(1500), "ArrowRight").defaultPrevented, true);
+  assert.equal(globalThis.focused, view.bandAt(1600));
+  assert.deepEqual(stops(view), ["1600"]);
+  view.press(view.bandAt(1600), "ArrowDown");
+  assert.deepEqual(stops(view), ["1700"]);
+  view.press(view.bandAt(1700), "ArrowRight");
+  assert.deepEqual(stops(view), ["1700"], "it stops at the last band");
+  view.press(view.bandAt(1700), "ArrowLeft");
+  assert.deepEqual(stops(view), ["1600"]);
+  view.press(view.bandAt(1600), "ArrowUp");
+  view.press(view.bandAt(1500), "ArrowLeft");
+  assert.deepEqual(stops(view), ["1500"], "it stops at the first band");
+  view.press(view.bandAt(1500), "End");
+  assert.deepEqual(stops(view), ["1700"]);
+  assert.equal(globalThis.focused, view.bandAt(1700));
+  view.press(view.bandAt(1700), "Home");
+  assert.deepEqual(stops(view), ["1500"]);
+});
+
+test("another key is left to the browser, and the chosen band is the stop when the strip is drawn again", () => {
+  const view = page(rows);
+  view.strip.show();
+  assert.equal(view.press(view.bandAt(1500), "a").defaultPrevented, false);
+  assert.equal(view.press(view.bandAt(1500), "Enter").defaultPrevented, false);
+  view.click(view.bandAt(1700));
+  view.strip.mark();
+  assert.deepEqual(stops(view), ["1700"]);
+  view.strip.show();
+  assert.deepEqual(stops(view), ["1700"]);
+  view.click(view.bandAt(1700));
+  view.strip.show();
+  assert.deepEqual(stops(view), ["1700"], "clearing the band leaves the stop where it was");
 });

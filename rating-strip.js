@@ -34,7 +34,7 @@ export const ratingBandName = ({ from, to, count }, template) => fillText(templa
 export const createRatingStrip = ({ byId, text, listRows, aboutOpen, applyFilters, syncUrl }) => {
   // The unsolved problems by rating, one button a hundred wide, its bar as tall as
   // the band is full. A band narrows the rating fields to itself; the chosen band
-  // clears them. Buttons, so Tab and Enter or Space work as a mouse does.
+  // clears them. Buttons, so Enter or Space work as a click does, and Tab stops once.
   const showRatingStrip = () => {
     const buckets = listRows().length && !aboutOpen() ? ratingBuckets(listRows()) : [];
     byId("ratingStrip").hidden = !buckets.length;
@@ -59,19 +59,44 @@ export const createRatingStrip = ({ byId, text, listRows, aboutOpen, applyFilter
     markRatingBands();
   };
 
+  // The one band Tab reaches, as the arrow keys last left it; before that the chosen
+  // band, or the first.
+  let stopFrom = null;
+
   const markRatingBands = () => {
     const min = byId("minRating").value;
     const max = byId("maxRating").value;
-    for (const band of byId("ratingBars").children) {
+    const bands = [...byId("ratingBars").children];
+    let pressed = null;
+    for (const band of bands) {
       const chosen = isBucket({ from: Number(band.dataset.from), to: Number(band.dataset.to) }, min, max);
       band.setAttribute("aria-pressed", String(chosen));
+      if (chosen) pressed ??= band;
     }
+    const stop = bands.find((band) => Number(band.dataset.from) === stopFrom) ?? pressed ?? bands[0];
+    for (const band of bands) band.tabIndex = band === stop ? 0 : -1;
   };
+
+  const MOVES = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+  byId("ratingBars").addEventListener("keydown", (event) => {
+    const band = event.target.closest("button.rating-band");
+    const bands = [...byId("ratingBars").children];
+    const at = bands.indexOf(band);
+    const to = event.key === "Home" ? 0 : event.key === "End" ? bands.length - 1 : at + (MOVES[event.key] ?? NaN);
+    if (at < 0 || Number.isNaN(to)) return;
+    event.preventDefault();
+    const next = bands[Math.min(bands.length - 1, Math.max(0, to))];
+    stopFrom = Number(next.dataset.from);
+    markRatingBands();
+    next.focus();
+  });
 
   byId("ratingBars").addEventListener("click", (event) => {
     const band = event.target.closest("button.rating-band");
     if (!band) return;
     const bucket = { from: Number(band.dataset.from), to: Number(band.dataset.to) };
+    stopFrom = bucket.from;
     const chosen = isBucket(bucket, byId("minRating").value, byId("maxRating").value);
     // Setting the fields does not fire their input event, so the list is updated here.
     byId("minRating").value = chosen ? "" : String(bucket.from);
