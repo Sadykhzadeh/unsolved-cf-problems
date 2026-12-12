@@ -284,12 +284,12 @@ const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
 let hideView = null;
 let hideLoad = null;
 // Asked for with the sentences when a handle will be looked up, not a round trip after.
-const hideEarly = new URL(window.location.href).searchParams.get("handle") || recall("handle") ? import("./hide.js") : null;
+const early = new URL(window.location.href).searchParams.get("handle") || recall("handle") ? { hide: import("./hide.js"), tags: import("./tags.js"), strip: import("./rating-strip.js") } : {};
 const NO_HIDDEN = new Set();
 const hiddenFor = (handle) => (hideView ? hideView.hiddenFor(handle) : NO_HIDDEN);
 const markHidden = (tr, problem, isHidden) => hideView.mark(tr, problem, isHidden);
 const loadHideView = () => {
-  hideLoad ??= (hideEarly ?? import("./hide.js")).then(({ createHide }) => {
+  hideLoad ??= (early.hide ?? import("./hide.js")).then(({ createHide }) => {
     hideView = createHide({ state, byId, text, fill, problemKey, remember, drawn: () => drawn, applyFilters });
     return hideView;
   });
@@ -590,7 +590,7 @@ byId("verdictFilter").addEventListener("input", (event) => {
 let tagsView = null;
 let tagsLoad = null;
 const loadTagsView = () => {
-  tagsLoad ??= import("./tags.js").then(({ createTags }) => {
+  tagsLoad ??= (early.tags ?? import("./tags.js")).then(({ createTags }) => {
     tagsView = createTags({ byId, text, fill, state, chosen: () => chosenTags, addTag });
     return tagsView;
   });
@@ -647,7 +647,7 @@ byId("compare").addEventListener("toggle", showCompare);
 let ratingView = null;
 let ratingLoad = null;
 const loadRatingView = () => {
-  ratingLoad ??= import("./rating-strip.js").then(({ createRatingStrip }) => {
+  ratingLoad ??= (early.strip ?? import("./rating-strip.js")).then(({ createRatingStrip }) => {
     ratingView = createRatingStrip({ byId, text, listRows, aboutOpen, applyFilters, syncUrl });
     return ratingView;
   });

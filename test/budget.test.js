@@ -10,8 +10,9 @@ import { gzipSync } from "node:zlib";
 // Raised only on purpose, when a change is worth the bytes. The touch-screen block
 // of the stylesheet (a 36px row for the small controls) added 290; asking for hide.js
 // with the sentences, a round trip sooner for every visit with a handle, added 57, and
-// the narrow-screen rules for the table headers 54, and the smaller table up to 960px 57.
-const FIRST_VISIT_GZIP_BUDGET = 35877;
+// the narrow-screen rules for the table headers 54, and the smaller table up to 960px 57, and
+// asking for tags.js and rating-strip.js with them 36.
+const FIRST_VISIT_GZIP_BUDGET = 35913;
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root));
