@@ -9,8 +9,9 @@ import { gzipSync } from "node:zlib";
 // modules are not part of it: they are read on first use, and that is the point.
 // Raised only on purpose, when a change is worth the bytes. The touch-screen block
 // of the stylesheet (a 36px row for the small controls) added 290; asking for hide.js
-// with the sentences, a round trip sooner for every visit with a handle, added 57.
-const FIRST_VISIT_GZIP_BUDGET = 35760;
+// with the sentences, a round trip sooner for every visit with a handle, added 57, and
+// the narrow-screen rules for the table headers 54.
+const FIRST_VISIT_GZIP_BUDGET = 35820;
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root));

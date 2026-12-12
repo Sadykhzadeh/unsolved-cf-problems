@@ -59,3 +59,18 @@ test("the narrow-screen block keeps tags from breaking inside a word", () => {
   assert.match(rule[1], /min-width:\s*\d/);
   assert.ok(narrow.indexOf("td.tags") > narrow.indexOf("overflow-wrap: anywhere"), "it comes after the rule it overrides");
 });
+
+// The Russian headers are single long words, and with their padding and the page's
+// 8px margin on each side the table was 27px wider than a 360px screen (37px on a
+// touch screen, where the hide button is wider): it scrolled sideways with nothing
+// wrong in the data. Measured in a browser after the change: 360px at 360, 375 and 390.
+test("the narrow-screen block shrinks the headers and lets the table into the page margin", () => {
+  const narrow = css.slice(css.indexOf("@media only screen and (max-width: 600px)"));
+  const header = /\n\s{4}th\s*\{([^}]*)\}/.exec(narrow);
+  assert.ok(header, "the narrow-screen block has a rule for th alone");
+  assert.ok(Number(/font-size:\s*(\d+)px/.exec(header[1])?.[1]) <= 11, "headers are 11px or less");
+  assert.match(header[1], /padding:\s*\d+px 0[;\s]/, "headers have no side padding");
+  const scroll = /\.table-scroll\s*\{([^}]*)\}/.exec(narrow);
+  assert.ok(scroll, "the narrow-screen block has a rule for .table-scroll");
+  assert.match(scroll[1], /margin:\s*0 -8px/);
+});

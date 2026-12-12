@@ -247,6 +247,16 @@ td {
         padding: 3px 1px
     }
 
+    /* Russian headers are long single words; these let the table fit 360 px. */
+    th {
+        padding: 3px 0;
+        font-size: 11px
+    }
+
+    .table-scroll {
+        margin: 0 -8px
+    }
+
     #nameTD,
     #tagsTD,
     #numberOfTask,
