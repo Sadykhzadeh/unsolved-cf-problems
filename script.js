@@ -283,11 +283,13 @@ const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
 // rows is shown. Until then nothing is hidden, and no row has its button yet.
 let hideView = null;
 let hideLoad = null;
+// Asked for with the sentences when a handle will be looked up, not a round trip after.
+const hideEarly = new URL(window.location.href).searchParams.get("handle") || recall("handle") ? import("./hide.js") : null;
 const NO_HIDDEN = new Set();
 const hiddenFor = (handle) => (hideView ? hideView.hiddenFor(handle) : NO_HIDDEN);
 const markHidden = (tr, problem, isHidden) => hideView.mark(tr, problem, isHidden);
 const loadHideView = () => {
-  hideLoad ??= import("./hide.js").then(({ createHide }) => {
+  hideLoad ??= (hideEarly ?? import("./hide.js")).then(({ createHide }) => {
     hideView = createHide({ state, byId, text, fill, problemKey, remember, drawn: () => drawn, applyFilters });
     return hideView;
   });
