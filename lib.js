@@ -712,8 +712,12 @@ export const foldSubmissions = (state, submissions) => {
   // lowest contest number that has no lower copy of its own. That depends only on the
   // copies solved, not on the order they were met in, so the counts are the same
   // however the history is folded.
+  const copiesByName = new Map();
+  for (const twin of twins) {
+    if (changed.has(twin[0])) copiesByName.set(twin[0], [...(copiesByName.get(twin[0]) ?? []), twin]);
+  }
   for (const name of changed) {
-    const copies = twins.filter(([copyName]) => copyName === name);
+    const copies = copiesByName.get(name);
     for (const twin of copies) {
       const counted = !copies.some((other) => other !== twin && other[2] < twin[2] && isParallel(
         { contestId: other[2], rating: other[1], start: startOf.get(other[2]) ?? null },

@@ -153,6 +153,29 @@ test("a problem tried in a round stays a round problem after a later practice at
   assert.deepEqual(rows.map((r) => [r.inRound, r.tries]), [[true, 2]]);
 });
 
+test("a history with thousands of parallel copies solved is folded within half a second", () => {
+  // Each problem is solved in its Div. 1 and its Div. 2 round: 5000 pairs, 10000 copies.
+  const pairs = 5000;
+  const history = [];
+  for (let i = 0; i < pairs; i += 1) {
+    for (const contestId of [10 + 2 * i, 11 + 2 * i]) {
+      history.push({
+        id: nextId++,
+        creationTimeSeconds: clock--,
+        verdict: "OK",
+        author: { participantType: "CONTESTANT", startTimeSeconds: 1_600_000_000 + i },
+        problem: { contestId, index: "A", name: `P${i}`, tags: ["dp"], rating: 1500 },
+      });
+    }
+  }
+  const started = performance.now();
+  const state = foldSubmissions(emptyState(), history);
+  const elapsed = performance.now() - started;
+  assert.equal(state.solvedTags.dp, pairs, "each pair counts its tag once");
+  assert.deepEqual(unsolvedRows(state), []);
+  assert.ok(elapsed < 500, `folding took ${elapsed.toFixed(0)} ms`);
+});
+
 test("the same index in two contests is two problems", () => {
   const rows = findUnsolved([
     submission(3, "A", "OK", 800),
