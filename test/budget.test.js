@@ -12,8 +12,9 @@ import { gzipSync } from "node:zlib";
 // with the sentences, a round trip sooner for every visit with a handle, added 57, and
 // the narrow-screen rules for the table headers 54, and the smaller table up to 960px 57, and
 // asking for tags.js and rating-strip.js with them 36, and finding the copies of a name
-// through a map instead of a filter per name in foldSubmissions 20.
-const FIRST_VISIT_GZIP_BUDGET = 35933;
+// through a map instead of a filter per name in foldSubmissions 20, and showing the tags
+// column without sorting and redrawing the rows 13.
+const FIRST_VISIT_GZIP_BUDGET = 35946;
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root));

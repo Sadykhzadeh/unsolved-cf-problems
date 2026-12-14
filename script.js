@@ -683,10 +683,14 @@ byId("tagMode").addEventListener("click", () => {
   syncUrl();
 });
 
-const render = () => {
+const showTagColumn = () => {
   const showTags = byId("doNotShowTags").checked;
   byId("tagsTD").hidden = !showTags;
   byId("table-list").classList.toggle("no-tags", !showTags);
+};
+
+const render = () => {
+  showTagColumn();
   byId("solvedTD").hidden = !upsolveShown();
   byId("table-list").classList.toggle("no-solved", !upsolveShown());
   // Build into one fragment and insert once; names are set as text, never
@@ -815,7 +819,7 @@ document.addEventListener("keydown", (event) => {
 // Showing tags redraws from memory; it does not ask Codeforces again. With
 // About open the rows wait, and are drawn with or without tags on closing.
 byId("doNotShowTags").addEventListener("change", () => {
-  if (listRows().length && !aboutOpen()) render();
+  if (listRows().length && !aboutOpen()) showTagColumn();
   syncUrl();
 });
 

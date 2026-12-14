@@ -21,3 +21,10 @@ test("a visit with a handle to look up asks for the code of the list, the tags a
   assert.match(script, /tagsLoad \?\?= \(early\.tags \?\? import\("\.\/tags\.js"\)\)/);
   assert.match(script, /ratingLoad \?\?= \(early\.strip \?\? import\("\.\/rating-strip\.js"\)\)/);
 });
+
+test("showing or hiding the tags column does not sort and redraw the rows", () => {
+  const handler = /byId\("doNotShowTags"\)\.addEventListener\("change", \(\) => \{([\s\S]*?)\n\}\);/.exec(script);
+  assert.ok(handler, "the tags switch has its change handler");
+  assert.doesNotMatch(handler[1], /render\(\)/, "the rows are in the same order whatever the column shows");
+  assert.match(handler[1], /showTagColumn\(\)/);
+});
