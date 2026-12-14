@@ -58,6 +58,7 @@ export default {
     friendMarkerTitle: "Решено вашим другом",
     friendSolvedCount: "{count} из них решил(а) ваш друг",
     shownText: "Показано {shown} из {total}",
+    noMatchText: "Ни одна задача не подходит под эти фильтры.",
     pickButton: "Выбрать наугад",
     hideTD: "Скрыть",
     hideButton: "Скрыть {problem}",

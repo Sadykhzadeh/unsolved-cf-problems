@@ -58,6 +58,7 @@ export default {
     friendMarkerTitle: "Solved by your friend",
     friendSolvedCount: "{count} of these your friend has solved",
     shownText: "Showing {shown} of {total}",
+    noMatchText: "No problem matches these filters.",
     pickButton: "Pick one at random",
     hideTD: "Hide",
     hideButton: "Hide {problem}",

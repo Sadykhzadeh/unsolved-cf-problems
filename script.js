@@ -472,9 +472,7 @@ const applyFilters = () => {
   if (!hiddenCount) byId("showHidden").checked = false;
   byId("showHiddenBox").hidden = !hiddenCount;
   byId("showHiddenLabel").textContent = fill(text.showHiddenLabel, { count: hiddenCount });
-  byId("shown").textContent = shown === drawn.length
-    ? ""
-    : fill(text.shownText, { shown, total: drawn.length });
+  byId("shown").textContent = shown === drawn.length ? "" : shown === 0 ? text.noMatchText : fill(text.shownText, { shown, total: drawn.length });
   // An export of nothing is not offered, and a status from before the change is stale.
   byId("copyMarkdown").disabled = shown === 0;
   byId("downloadCsv").disabled = shown === 0;

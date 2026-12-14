@@ -28,3 +28,7 @@ test("showing or hiding the tags column does not sort and redraw the rows", () =
   assert.doesNotMatch(handler[1], /render\(\)/, "the rows are in the same order whatever the column shows");
   assert.match(handler[1], /showTagColumn\(\)/);
 });
+
+test("a filter that matches no problem says so, in words, rather than showing 0 of the total", () => {
+  assert.match(script, /shown === 0 \? text\.noMatchText/, "the list has a sentence for an empty result");
+});
