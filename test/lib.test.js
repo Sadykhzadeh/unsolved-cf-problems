@@ -1747,6 +1747,7 @@ test("the j and k highlight stays on its problem when the rows are built again",
   // keys.js tests the element it is given, so the browser classes are stood in for.
   globalThis.HTMLButtonElement ??= class {};
   globalThis.HTMLAnchorElement ??= class {};
+  globalThis.HTMLInputElement ??= class {};
   const drawnRows = (problems) => problems.map((problem) => {
     const classes = new Set();
     const tr = {

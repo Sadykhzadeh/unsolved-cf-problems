@@ -7,8 +7,10 @@ import { createKeys } from "../keys.js";
 // event target is a plain object, or a button when the browser would act on Enter itself.
 class HTMLButtonElement {}
 class HTMLAnchorElement {}
+class HTMLInputElement {}
 globalThis.HTMLButtonElement = HTMLButtonElement;
 globalThis.HTMLAnchorElement = HTMLAnchorElement;
+globalThis.HTMLInputElement = HTMLInputElement;
 
 const page = (specs) => {
   const clicked = [];
@@ -73,6 +75,16 @@ test("Enter on a button or a link is left to the browser, which already acts on 
   assert.deepEqual(view.clicked, [], "no second open");
   assert.equal(prevented, false, "the browser keeps its own action");
   assert.equal(view.press("open", { key: "Enter", target: {} }), true, "elsewhere Enter opens the highlighted problem");
+  assert.deepEqual(view.clicked, ["A"]);
+});
+
+test("Enter on a ticked box or another input is left to it and does not open the highlighted problem", () => {
+  const view = page([["A", false]]);
+  view.press("next");
+  const box = Object.create(HTMLInputElement.prototype);
+  assert.equal(view.press("open", { key: "Enter", target: box }), false);
+  assert.deepEqual(view.clicked, [], "no open");
+  assert.equal(view.press("open", { key: "o", target: box }), true, "the letter still opens it, as a box takes no typing");
   assert.deepEqual(view.clicked, ["A"]);
 });
 
