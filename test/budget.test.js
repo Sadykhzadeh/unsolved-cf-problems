@@ -14,8 +14,9 @@ import { gzipSync } from "node:zlib";
 // asking for tags.js and rating-strip.js with them 36, and finding the copies of a name
 // through a map instead of a filter per name in foldSubmissions 20, and showing the tags
 // column without sorting and redrawing the rows 13, and the sentence for a filter that
-// matches no problem 28.
-const FIRST_VISIT_GZIP_BUDGET = 35974;
+// matches no problem 28, and keeping failed parallel copies listed when a nearby copy is
+// solved in a later part of the history (foldSubmissions keeps each copy's attempts) 763.
+const FIRST_VISIT_GZIP_BUDGET = 36737;
 
 const root = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, root));

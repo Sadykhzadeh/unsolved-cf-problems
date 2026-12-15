@@ -277,6 +277,52 @@ test("newer submissions fold into a saved state the same as a whole history read
   }
 });
 
+test("a failed copy of a shared problem stays listed when a nearby copy is solved in a later part", () => {
+  const attempt = (id, contestId, index, verdict, start) => ({
+    id,
+    creationTimeSeconds: 1_600_000_000 + id,
+    verdict,
+    passedTestCount: 0,
+    testset: "TESTS",
+    author: { participantType: "CONTESTANT", startTimeSeconds: start },
+    problem: { contestId, index, name: "Split Pair", rating: 1200, tags: ["dp"] },
+  });
+  // 500 and 600 start together; 505 is five numbers from 500 and starts later.
+  const history = [
+    attempt(3, 505, "B", "OK", 999100),
+    attempt(2, 500, "A", "WRONG_ANSWER", 999000),
+    attempt(1, 600, "A", "WRONG_ANSWER", 999000),
+  ];
+  const stored = (rows) => JSON.parse(JSON.stringify(rows));
+  const whole = unsolvedRows(foldSubmissions(emptyState(), history));
+  assert.deepEqual(whole.map((r) => [r.contestId, r.index, r.tries]), [[600, "A", 1]]);
+  for (let cut = 0; cut <= history.length; cut += 1) {
+    const saved = JSON.parse(JSON.stringify(foldSubmissions(emptyState(), history.slice(cut))));
+    assert.deepEqual(stored(unsolvedRows(foldSubmissions(saved, history.slice(0, cut)))), stored(whole), `split after ${cut}`);
+  }
+});
+
+test("a row listed by a newer attempt takes in the older copies that a whole history would merge into it", () => {
+  const attempt = (id, contestId, start) => ({
+    id,
+    creationTimeSeconds: 1_600_000_000 + id,
+    verdict: "TIME_LIMIT_EXCEEDED",
+    passedTestCount: 0,
+    testset: "TESTS",
+    author: { participantType: "CONTESTANT", startTimeSeconds: start },
+    problem: { contestId, index: "A", name: "Twin Sum", rating: 800, tags: ["dp"] },
+  });
+  // 501 is a parallel copy of 500 by number, 600 by start second only; 501 and 600 are not copies of each other.
+  const history = [attempt(3, 500, 999000), attempt(2, 501, 999100), attempt(1, 600, 999000)];
+  const stored = (rows) => JSON.parse(JSON.stringify(rows));
+  const whole = unsolvedRows(foldSubmissions(emptyState(), history));
+  assert.deepEqual(whole.map((r) => [r.contestId, r.tries]), [[500, 3]]);
+  for (let cut = 0; cut <= history.length; cut += 1) {
+    const saved = JSON.parse(JSON.stringify(foldSubmissions(emptyState(), history.slice(cut))));
+    assert.deepEqual(stored(unsolvedRows(foldSubmissions(saved, history.slice(0, cut)))), stored(whole), `split after ${cut}`);
+  }
+});
+
 const DAY = 24 * 60 * 60;
 const NOW = 1_700_000_000;
 // A submission made `ageDays` before NOW, newest first as user.status lists them.

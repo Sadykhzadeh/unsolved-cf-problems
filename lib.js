@@ -671,6 +671,46 @@ const countTags = (counts, tags, delta) => {
   }
 };
 
+// A merged row lists one copy of a problem; the others are kept in its `copies`, each
+// with its own attempts, so that a copy the listed one has outrun is listed again when
+// the listed one is solved in a later part of the history.
+const ownTries = (row) => row.tries - (row.copies ?? []).reduce((sum, copy) => sum + copy.tries, 0);
+
+const asCopy = (row) => {
+  const { copies, ...rest } = row;
+  return { ...rest, tries: ownTries(row) };
+};
+
+// Counts an attempt at a row that stays the listed copy.
+const absorbAttempt = (row, item, start, inRound) => {
+  const key = problemKey(item.problem);
+  row.tries += 1;
+  if (problemKey(row) === key) {
+    row.inRound ||= inRound;
+    return;
+  }
+  row.copies ??= [];
+  const copy = row.copies.find((other) => problemKey(other) === key);
+  if (copy) {
+    copy.tries += 1;
+    copy.inRound ||= inRound;
+  } else {
+    row.copies.push(rowOf(item, start, inRound));
+  }
+};
+
+// A newer attempt that makes its own copy the listed one: the copies that were listed
+// before keep their attempts, and those of the same problem count towards the new row.
+const replaceListed = (row, item, start, inRound) => {
+  const key = problemKey(item.problem);
+  const pool = [asCopy(row), ...(row.copies ?? [])];
+  const same = pool.filter((copy) => problemKey(copy) === key);
+  Object.assign(row, rowOf(item, start, same.some((copy) => copy.inRound) || inRound), {
+    tries: pool.reduce((sum, copy) => sum + copy.tries, 0) + 1,
+    copies: pool.filter((copy) => problemKey(copy) !== key),
+  });
+};
+
 // The state after `submissions`, newest first and all newer than what `state`
 // already holds, are added to it. One row per unsolved problem: the problem,
 // its newest attempt and how far that got through the tests, how many attempts
@@ -747,7 +787,19 @@ export const foldSubmissions = (state, submissions) => {
   const older = new Set();
   for (const kept of state.rows) {
     const row = { ...kept, start: startOf.get(kept.contestId) };
-    if (solved(row, row.start)) continue;
+    const copies = (kept.copies ?? [])
+      .map((copy) => ({ ...copy, start: startOf.get(copy.contestId) }))
+      .filter((copy) => !solved(copy, copy.start));
+    if (solved(row, row.start)) {
+      // The listed copy is solved, the others may not be: they are listed on their own.
+      for (const copy of copies) {
+        older.add(copy);
+        index(copy);
+      }
+      continue;
+    }
+    row.copies = copies;
+    row.tries = ownTries(kept) + copies.reduce((sum, copy) => sum + copy.tries, 0);
     older.add(row);
     index(row);
   }
@@ -767,17 +819,28 @@ export const foldSubmissions = (state, submissions) => {
     if (seen && older.has(seen)) {
       older.delete(seen);
       unsolved.delete(problemKey(seen));
-      const { tries, inRound: before } = seen;
-      Object.assign(seen, rowOf(item, start, before || inRound), { tries: tries + 1 });
+      replaceListed(seen, item, start, inRound);
       unsolved.set(problemKey(seen), seen);
       front.push(seen);
     } else if (seen) {
-      seen.tries += 1;
-      seen.inRound ||= inRound;
+      absorbAttempt(seen, item, start, inRound);
     } else {
       const row = rowOf(item, start, inRound);
       index(row);
       front.push(row);
+    }
+  }
+
+  // A row listed by a new attempt absorbs the older rows it is a parallel copy of: a whole
+  // history would have merged them into it, however the copies line up in the saved part.
+  for (const row of front) {
+    if (!hasParallel(row)) continue;
+    for (const other of rowsByName.get(row.name) ?? []) {
+      if (other === row || !older.has(other) || !isParallel(other, row, row.start)) continue;
+      older.delete(other);
+      unsolved.delete(problemKey(other));
+      row.copies = [...(row.copies ?? []), asCopy(other), ...(other.copies ?? [])];
+      row.tries += other.tries;
     }
   }
 
@@ -808,7 +871,10 @@ export const isUsableSaved = (entry) => Boolean(entry) && typeof entry.handle ==
 
 // The rows of a state, easiest first and unrated last; the rows keep their
 // order among equals.
-export const unsolvedRows = (state) => [...state.rows]
+// A merged row reads as one row: its copies' attempts are in its tries, and it is a
+// round problem when any of its copies was tried in a round.
+export const unsolvedRows = (state) => state.rows
+  .map(({ copies = [], ...row }) => ({ ...row, inRound: row.inRound || copies.some((copy) => copy.inRound) }))
   .sort((a, b) => (a.rating ?? UNRATED_SORTS_LAST) - (b.rating ?? UNRATED_SORTS_LAST));
 
 export const findUnsolved = (submissions) => unsolvedRows(foldSubmissions(emptyState(), submissions));
