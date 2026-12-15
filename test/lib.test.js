@@ -323,6 +323,29 @@ test("a row listed by a newer attempt takes in the older copies that a whole his
   }
 });
 
+test("a newer row that absorbs a parallel copy keeps the other index of the copy's contest listed", () => {
+  const attempt = (id, contestId, index, verdict, start) => ({
+    id,
+    creationTimeSeconds: 1_600_000_000 + id,
+    verdict,
+    passedTestCount: 0,
+    testset: "TESTS",
+    author: { participantType: "CONTESTANT", startTimeSeconds: start },
+    problem: { contestId, index, name: "Twin Sum", rating: 1200, tags: ["dp"] },
+  });
+  // 601B is a parallel copy of 600B, and 600A is another problem of contest 600 that 601B has merged.
+  const history = [
+    attempt(3, 600, "B", "TIME_LIMIT_EXCEEDED", 999000),
+    attempt(2, 601, "B", "TIME_LIMIT_EXCEEDED", 999000),
+    attempt(1, 600, "A", "WRONG_ANSWER", 999000),
+  ];
+  const stored = (rows) => JSON.parse(JSON.stringify(rows));
+  const whole = unsolvedRows(foldSubmissions(emptyState(), history));
+  assert.deepEqual(whole.map((r) => [r.contestId, r.index, r.tries]), [[600, "B", 2], [600, "A", 1]]);
+  const saved = JSON.parse(JSON.stringify(foldSubmissions(emptyState(), history.slice(1))));
+  assert.deepEqual(stored(unsolvedRows(foldSubmissions(saved, history.slice(0, 1)))), stored(whole));
+});
+
 const DAY = 24 * 60 * 60;
 const NOW = 1_700_000_000;
 // A submission made `ageDays` before NOW, newest first as user.status lists them.

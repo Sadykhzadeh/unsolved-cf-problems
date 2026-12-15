@@ -701,14 +701,18 @@ const absorbAttempt = (row, item, start, inRound) => {
 
 // A newer attempt that makes its own copy the listed one: the copies that were listed
 // before keep their attempts, and those of the same problem count towards the new row.
+// The copies that are not parallel to the new listed problem come back as rows of their own.
 const replaceListed = (row, item, start, inRound) => {
   const key = problemKey(item.problem);
   const pool = [asCopy(row), ...(row.copies ?? [])];
   const same = pool.filter((copy) => problemKey(copy) === key);
+  const others = pool.filter((copy) => problemKey(copy) !== key);
+  const copies = others.filter((copy) => isParallel(copy, item.problem, start));
   Object.assign(row, rowOf(item, start, same.some((copy) => copy.inRound) || inRound), {
-    tries: pool.reduce((sum, copy) => sum + copy.tries, 0) + 1,
-    copies: pool.filter((copy) => problemKey(copy) !== key),
+    tries: [...same, ...copies].reduce((sum, copy) => sum + copy.tries, 0) + 1,
+    copies,
   });
+  return others.filter((copy) => !copies.includes(copy));
 };
 
 // The state after `submissions`, newest first and all newer than what `state`
@@ -814,12 +818,17 @@ export const foldSubmissions = (state, submissions) => {
     const inRound = ROUND_PARTICIPATION.has(item.author?.participantType);
     let seen = unsolved.get(problemKey(problem));
     if (!seen && hasParallel(problem)) {
-      seen = (rowsByName.get(problem.name) ?? []).find((row) => isParallel(row, problem, start));
+      const named = rowsByName.get(problem.name) ?? [];
+      seen = named.find((row) => front.includes(row) && isParallel(row, problem, start))
+        ?? named.find((row) => isParallel(row, problem, start));
     }
     if (seen && older.has(seen)) {
       older.delete(seen);
       unsolved.delete(problemKey(seen));
-      replaceListed(seen, item, start, inRound);
+      for (const copy of replaceListed(seen, item, start, inRound)) {
+        older.add(copy);
+        index(copy);
+      }
       unsolved.set(problemKey(seen), seen);
       front.push(seen);
     } else if (seen) {
