@@ -580,22 +580,6 @@ const contestStarts = (submissions) => {
   return startOf;
 };
 
-// What a handle has solved, small enough to keep: the key of every solved
-// problem, and for the parallel-round match in solvedCheck() the name, rating,
-// contest and contest start of each one outside the gym.
-export const summarizeSolved = (submissions, startOf = contestStarts(submissions)) => {
-  const solved = new Map();
-  for (const item of submissions) {
-    if (item.verdict === "OK") solved.set(problemKey(item.problem), item.problem);
-  }
-  const twins = [];
-  for (const problem of solved.values()) {
-    if (problem.contestId === undefined || isGym(problem.contestId)) continue;
-    twins.push([problem.name, problem.rating ?? null, problem.contestId, startOf.get(problem.contestId) ?? null]);
-  }
-  return { keys: [...solved.keys()], twins };
-};
-
 // Whether a summary has a problem solved, given when the problem's contest
 // started. A problem shared by a Div. 1 and a Div. 2 round is submitted to
 // under either contest, so one solved in one counts as solved in the other:

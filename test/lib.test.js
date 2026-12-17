@@ -48,7 +48,6 @@ import {
   SORT_KEYS,
   sortRows,
   submissionLink,
-  summarizeSolved,
   tagCounts,
   unpackRows,
   unsolvedRows,
@@ -69,6 +68,27 @@ import { csvTable, markdownTable } from "../lib-export.js";
 import { solvedSince } from "../lib-since.js";
 import { compareHandles } from "../lib-compare.js";
 import { createKeys } from "../keys.js";
+
+// What a handle has solved, worked out straight from its submissions: the key of
+// every solved problem outside nothing, and the name, rating, contest and contest
+// start of each one outside the gym. The page's digest is checked against it.
+const summarizeSolved = (submissions) => {
+  const startOf = new Map();
+  for (const item of submissions) {
+    const start = item.author?.startTimeSeconds;
+    if (item.author?.participantType !== "VIRTUAL" && Number.isFinite(start)) startOf.set(item.problem.contestId, start);
+  }
+  const solved = new Map();
+  for (const item of submissions) {
+    if (item.verdict === "OK") solved.set(`${item.problem.contestId ?? item.problem.problemsetName}|${item.problem.index}`, item.problem);
+  }
+  const twins = [];
+  for (const problem of solved.values()) {
+    if (problem.contestId === undefined || problem.contestId >= 100000) continue;
+    twins.push([problem.name, problem.rating ?? null, problem.contestId, startOf.get(problem.contestId) ?? null]);
+  }
+  return { keys: [...solved.keys()], twins };
+};
 
 // Trimmed copies of the API answers, in the shape the API returns them.
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
