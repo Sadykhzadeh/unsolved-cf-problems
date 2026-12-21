@@ -292,6 +292,10 @@ const loadHideView = () => {
   hideLoad ??= (early.hide ?? import("./hide.js")).then(({ createHide }) => {
     hideView = createHide({ state, byId, text, fill, problemKey, remember, drawn: () => drawn, applyFilters });
     return hideView;
+  }, (error) => {
+    hideLoad = null;
+    early.hide = null;
+    throw error;
   });
   return hideLoad;
 };
@@ -912,7 +916,10 @@ const showResults = () => {
   if (aboutOpen()) return;
   // Rows are drawn once the problems put out of sight are known.
   if (!hideView && listRows().length) {
-    loadHideView().then(() => showResults());
+    loadHideView().then(() => showResults(), (error) => {
+      console.error(error);
+      byId("counter").textContent = failureText(error, state.handle);
+    });
     return;
   }
   const counter = byId("counter");
