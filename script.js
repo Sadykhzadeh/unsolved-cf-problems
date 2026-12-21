@@ -282,23 +282,29 @@ const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
 // Problems put out of sight have their own code, read the first time a list with
 // rows is shown. Until then nothing is hidden, and no row has its button yet.
 let hideView = null;
-let hideLoad = null;
+// A module is read on first use and kept. One whose download failed is dropped, so the
+// next call downloads it again instead of failing until the page is reloaded.
+const once = (load) => {
+  let kept;
+  return () => (kept ??= load().catch((error) => {
+    kept = null;
+    throw error;
+  }));
+};
+const importHide = once(() => import("./hide.js"));
+const importTags = once(() => import("./tags.js"));
+const importStrip = once(() => import("./rating-strip.js"));
 // Asked for with the sentences when a handle will be looked up, not a round trip after.
-const early = new URL(window.location.href).searchParams.get("handle") || recall("handle") ? { hide: import("./hide.js"), tags: import("./tags.js"), strip: import("./rating-strip.js") } : {};
+if (new URL(window.location.href).searchParams.get("handle") || recall("handle")) {
+  for (const load of [importHide, importTags, importStrip]) load().catch(() => {});
+}
 const NO_HIDDEN = new Set();
 const hiddenFor = (handle) => (hideView ? hideView.hiddenFor(handle) : NO_HIDDEN);
 const markHidden = (tr, problem, isHidden) => hideView.mark(tr, problem, isHidden);
-const loadHideView = () => {
-  hideLoad ??= (early.hide ?? import("./hide.js")).then(({ createHide }) => {
-    hideView = createHide({ state, byId, text, fill, problemKey, remember, drawn: () => drawn, applyFilters });
-    return hideView;
-  }, (error) => {
-    hideLoad = null;
-    early.hide = null;
-    throw error;
-  });
-  return hideLoad;
-};
+const loadHideView = once(() => importHide().then(({ createHide }) => {
+  hideView = createHide({ state, byId, text, fill, problemKey, remember, drawn: () => drawn, applyFilters });
+  return hideView;
+}));
 
 const buildRow = (problem, isHidden) => {
   const href = problemLink(problem);
@@ -590,14 +596,10 @@ byId("verdictFilter").addEventListener("input", (event) => {
 
 // The handle's weakest tags have their own code, read when the first results show.
 let tagsView = null;
-let tagsLoad = null;
-const loadTagsView = () => {
-  tagsLoad ??= (early.tags ?? import("./tags.js")).then(({ createTags }) => {
-    tagsView = createTags({ byId, text, fill, state, chosen: () => chosenTags, addTag });
-    return tagsView;
-  });
-  return tagsLoad;
-};
+const loadTagsView = once(() => importTags().then(({ createTags }) => {
+  tagsView = createTags({ byId, text, fill, state, chosen: () => chosenTags, addTag });
+  return tagsView;
+}));
 
 const showWeakTags = () => {
   if (!state.rows.length || aboutOpen()) {
@@ -609,14 +611,10 @@ const showWeakTags = () => {
 
 // The "By tag" table has its own code, read the first time it is opened.
 let tagTableView = null;
-let tagTableLoad = null;
-const loadTagTable = () => {
-  tagTableLoad ??= import("./tagtable.js").then(({ createTagTable }) => {
-    tagTableView = createTagTable({ byId, text, fill, state, chosen: () => chosenTags, addTag });
-    return tagTableView;
-  });
-  return tagTableLoad;
-};
+const loadTagTable = once(() => import("./tagtable.js").then(({ createTagTable }) => {
+  tagTableView = createTagTable({ byId, text, fill, state, chosen: () => chosenTags, addTag });
+  return tagTableView;
+}));
 
 const showTagTable = () => {
   const byTag = byId("byTag");
@@ -630,16 +628,15 @@ byId("byTag").addEventListener("toggle", () => {
 
 // The comparison with the friend has its own code, read the first time its panel is
 // opened. The panel is there once there is a lookup and a friend to compare with.
-let compareLoad = null;
+const loadCompare = once(() => import("./compare.js").then(({ createCompare }) =>
+  createCompare({ byId, text, fill, anchor, state, friend })));
 const showCompare = () => {
   const compare = byId("compare");
   compare.hidden = !state.solved || !friend.rows || aboutOpen();
   if (compare.hidden) return;
   byId("compareSummary").textContent = fill(text.compareLabel, { handle: friend.handle });
   if (!compare.open) return;
-  compareLoad ??= import("./compare.js").then(({ createCompare }) =>
-    createCompare({ byId, text, fill, anchor, state, friend }));
-  compareLoad.then((view) => view.show());
+  loadCompare().then((view) => view.show());
 };
 
 byId("compare").addEventListener("toggle", showCompare);
@@ -647,14 +644,10 @@ byId("compare").addEventListener("toggle", showCompare);
 // The rating strip has its own code, read when the first results show: until then
 // there is no strip to draw, and nothing to mark.
 let ratingView = null;
-let ratingLoad = null;
-const loadRatingView = () => {
-  ratingLoad ??= (early.strip ?? import("./rating-strip.js")).then(({ createRatingStrip }) => {
-    ratingView = createRatingStrip({ byId, text, listRows, aboutOpen, applyFilters, syncUrl });
-    return ratingView;
-  });
-  return ratingLoad;
-};
+const loadRatingView = once(() => importStrip().then(({ createRatingStrip }) => {
+  ratingView = createRatingStrip({ byId, text, listRows, aboutOpen, applyFilters, syncUrl });
+  return ratingView;
+}));
 
 const showRatingStrip = () => {
   if (!listRows().length || aboutOpen()) {
@@ -786,15 +779,14 @@ document.addEventListener("keydown", (event) => {
 // pressed with a list on screen. The key test itself is in lib.js.
 let highlighted = null;
 let keysView = null;
-let keysLoad = null;
+const loadKeys = once(() => import("./keys.js").then(({ createKeys }) => {
+  keysView = createKeys({ drawn: () => drawn, highlight: () => highlighted, setHighlight: (key) => { highlighted = key; } });
+  return keysView;
+}));
 document.addEventListener("keydown", (event) => {
   const action = rowKeyAction(event.key, event.code, event);
   if (!action || takesTyping(event.target) || byId("filters").hidden) return;
-  keysLoad ??= import("./keys.js").then(({ createKeys }) => {
-    keysView = createKeys({ drawn: () => drawn, highlight: () => highlighted, setHighlight: (key) => { highlighted = key; } });
-    return keysView;
-  });
-  keysLoad.then((view) => view.press(action, event));
+  loadKeys().then((view) => view.press(action, event));
 });
 
 // Escape clears the tag filter from anywhere but a field, as the tags can be
@@ -810,12 +802,11 @@ document.addEventListener("keydown", (event) => {
 
 // ? opens the list of keyboard shortcuts from anywhere but a field. Its code is read
 // the first time it is opened.
-let helpLoad = null;
+const loadHelp = once(() => import("./help.js").then(({ fillHelp }) => fillHelp({ byId, text })));
 document.addEventListener("keydown", (event) => {
   if (!isHelpKey(event.key) || event.ctrlKey || event.metaKey || event.altKey || takesTyping(event.target)) return;
   event.preventDefault();
-  helpLoad ??= import("./help.js").then(({ fillHelp }) => fillHelp({ byId, text }));
-  helpLoad.then(() => byId("keysHelp").showModal());
+  loadHelp().then(() => byId("keysHelp").showModal());
 });
 
 // Showing tags redraws from memory; it does not ask Codeforces again. With
@@ -1080,17 +1071,13 @@ const loadHistory = async (handle, wanted) => {
 // The upsolve view has its own code, read the first time the view needs it: the
 // box is ticked, a link names it, or the list is sorted by the solved counts.
 let upsolve = null;
-let upsolveLoad = null;
-const loadUpsolve = () => {
-  upsolveLoad ??= import("./upsolve.js").then(({ createUpsolve }) => {
-    upsolve = createUpsolve({
-      state, byId, text, fill, failureText, waitForTurn, lang, FRESH_FOR, CLOCK_SLACK,
-      refreshList: () => refreshList(),
-    });
-    return upsolve;
+const loadUpsolve = once(() => import("./upsolve.js").then(({ createUpsolve }) => {
+  upsolve = createUpsolve({
+    state, byId, text, fill, failureText, waitForTurn, lang, FRESH_FOR, CLOCK_SLACK,
+    refreshList: () => refreshList(),
   });
-  return upsolveLoad;
-};
+  return upsolve;
+}));
 
 const ensureUpsolve = () => {
   if (!upsolve && !byId("upsolve").checked && state.sort.key !== "solved") return;
@@ -1204,12 +1191,11 @@ const lookup = async (handle, { force = false } = {}) => {
 
 // A repeat lookup says which problems it found solved since the saved copy it
 // replaced. Its code is read the first time that happens.
-let sinceLoad = null;
+const loadSince = once(() => import("./since.js"));
 const showSolvedSince = (previous, handle) => {
   const current = state.rows;
   const solved = state.solved;
-  sinceLoad ??= import("./since.js");
-  sinceLoad.then(({ fillSolvedSince }) => {
+  loadSince().then(({ fillSolvedSince }) => {
     fillSolvedSince({ byId, text, fill, anchor, ago, handle, previous, current, solved });
     if (state.handle === handle) byId("solvedSince").hidden = aboutOpen();
   });
@@ -1248,17 +1234,13 @@ window.addEventListener("popstate", () => {
 // A friend's code is read the first time a friend is chosen, from the field or a
 // link. With no friend there is nothing to read, and nothing to do.
 let friendView = null;
-let friendLoad = null;
-const loadFriendView = () => {
-  friendLoad ??= import("./friend.js").then(({ createFriend }) => {
-    friendView = createFriend({
-      friend, byId, text, fill, failureText, waitForTurn, lang, FRESH_FOR, CLOCK_SLACK,
-      applyFilters, syncUrl, loadHistory, noteHandle, forgetHistory, drawn: () => drawn, listRows,
-    });
-    return friendView;
+const loadFriendView = once(() => import("./friend.js").then(({ createFriend }) => {
+  friendView = createFriend({
+    friend, byId, text, fill, failureText, waitForTurn, lang, FRESH_FOR, CLOCK_SLACK,
+    applyFilters, syncUrl, loadHistory, noteHandle, forgetHistory, drawn: () => drawn, listRows,
   });
-  return friendLoad;
-};
+  return friendView;
+}));
 
 const loadFriend = (handle) => {
   if (!handle && !friendView) return;
@@ -1282,11 +1264,10 @@ byId("friendMark").addEventListener("change", () => {
 
 // The About panel has its own code, read the first time it is opened.
 let aboutView = null;
-let aboutLoad = null;
+const loadAbout = once(() => import("./about.js").then(({ createAbout }) => {
+  aboutView = createAbout({ byId, text, lang, anchor, aboutOpen, showResults });
+  return aboutView;
+}));
 byId("about").addEventListener("click", () => {
-  aboutLoad ??= import("./about.js").then(({ createAbout }) => {
-    aboutView = createAbout({ byId, text, lang, anchor, aboutOpen, showResults });
-    return aboutView;
-  });
-  aboutLoad.then((view) => view.toggle());
+  loadAbout().then((view) => view.toggle());
 });
