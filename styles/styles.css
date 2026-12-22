@@ -557,7 +557,8 @@ th[aria-sort="descending"] .sort::after {
     cursor: pointer
 }
 
-#tagMode[hidden] {
+#tagMode[hidden],
+#showHiddenBox[hidden] {
     display: none
 }
 
