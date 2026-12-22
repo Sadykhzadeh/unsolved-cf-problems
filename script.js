@@ -426,7 +426,8 @@ for (const [id, failed] of [["copyMarkdown", "copyFailedText"], ["downloadCsv", 
 // The tags the list is narrowed to, and whether a problem needs all of them
 // or any. The list offers the tags that occur among the rows, with counts, and
 // not the ones already chosen. Tags named by the link wait in chosenTags until
-// the rows are in and show which of them occur.
+// the rows are in and show which of them occur: those of a fresh lookup, and the
+// never-tried ones too when the link asks for them.
 let chosenTags = [];
 let tagAny = false;
 // The verdict of the last attempt the list is narrowed to, by its short label ("" for any).
@@ -462,12 +463,14 @@ const showTagChoice = () => {
 };
 
 const fillTagFilter = () => {
-  state.extra = upsolve ? upsolve.extraRows() : [];
-  const present = new Set(listRows().flatMap((row) => row.tags));
-  chosenTags = chosenTags.filter((tag) => present.has(tag));
+  const extra = upsolve ? upsolve.extraRows() : byId("upsolve").checked ? null : [];
+  state.extra = extra ?? [];
+  if (extra && isFresh(state.savedAt, Date.now(), FRESH_FOR, CLOCK_SLACK)) {
+    const present = new Set(listRows().flatMap((row) => row.tags));
+    chosenTags = chosenTags.filter((tag) => present.has(tag));
+    if (!verdictCounts(listRows()).some(([short]) => short === chosenVerdict)) chosenVerdict = "";
+  }
   showTagChoice();
-  const verdicts = new Set(verdictCounts(listRows()).map(([short]) => short));
-  if (!verdicts.has(chosenVerdict)) chosenVerdict = "";
   showVerdictChoice();
 };
 

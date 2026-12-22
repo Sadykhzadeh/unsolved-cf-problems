@@ -151,12 +151,14 @@ export const createUpsolve = ({
     return progress;
   };
 
+  // The never-tried rows: none while the box is unticked, and null until they can be told.
   const extraRows = () => {
     if (countsShown()) attachSolvedCounts(state.rows, upsolveData.problems);
     progressFor();
-    const ready = byId("upsolve").checked && state.solved && upsolveData.problems && upsolveData.contests
+    if (!byId("upsolve").checked) return [];
+    const ready = state.solved && upsolveData.problems && upsolveData.contests
       && upsolveData.handle === state.handle.toLowerCase();
-    return ready ? untriedRows(upsolveData.problems, tookPartIn(upsolveData.contests, state.solved.taken), listedCheckFor()) : [];
+    return ready ? untriedRows(upsolveData.problems, tookPartIn(upsolveData.contests, state.solved.taken), listedCheckFor()) : null;
   };
 
   const note = (contestId, template) => contestNote(progressFor(), contestId, template);

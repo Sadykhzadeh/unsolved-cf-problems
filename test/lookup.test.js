@@ -145,3 +145,42 @@ test("a clock set back between two lookups does not hold the second one", async 
   assert.equal(page.calls.length, 2);
   assert.equal(page.byId("tableCaption").textContent, "Problems Petr has tried and not solved");
 });
+
+const CONTEST = {
+  problems: [
+    { contestId: 1520, index: "A", name: "Problem 1520A", rating: 1200, tags: ["dp"] },
+    { contestId: 1520, index: "F", name: "Problem 1520F", rating: 2100, tags: ["flows"] },
+  ],
+  problemStatistics: [{ contestId: 1520, index: "F", solvedCount: 77 }],
+};
+const api = (url) => (url.includes("problemset.problems") ? CONTEST : url.includes("user.rating") ? [{ contestId: 1520 }] : HISTORY);
+
+test("a link that filters the never-tried problems by a tag keeps the tag while they load", async () => {
+  const page = await openPage({ search: "?handle=tourist&upsolve=1&tag=flows", answer: api });
+  assert.equal(page.text("chosenTags"), "flows ×");
+  await page.wait(5000);
+  assert.deepEqual(page.listed(), ["1520|F"]);
+  assert.equal(new URLSearchParams(page.entries().at(-1)).get("tag"), "flows");
+});
+
+test("a link's tag and verdict wait for the fresh list when the saved one has neither", async () => {
+  const saved = await openPage({ search: "?handle=tourist", answer: () => HISTORY });
+  const newer = submission(1700, "E", "MEMORY_LIMIT_EXCEEDED", { tags: ["fft"], at: OPENED / 1000 + 60 });
+  const page = await openPage({
+    search: "?handle=tourist&tag=fft&verdict=MLE", storage: saved.storage, cached: saved.cached, now: OPENED + 2 * HOUR,
+    answer: () => [newer, ...HISTORY],
+  });
+  assert.deepEqual(page.listed(), ["1700|E"]);
+  assert.equal(page.byId("verdictFilter").value, "MLE");
+});
+
+test("a tag and a verdict that no problem of the next handle has are dropped", async () => {
+  const page = await openPage({
+    search: "?handle=tourist&tag=dp&verdict=WA", answer: (url) => (url.includes("tourist") ? HISTORY : [HISTORY[1]]),
+  });
+  assert.deepEqual(page.listed(), ["1520|A"]);
+  await page.lookup("Petr");
+  await page.wait(2000);
+  assert.deepEqual(page.listed(), ["1522|C"]);
+  assert.equal(page.text("chosenTags"), "");
+});
