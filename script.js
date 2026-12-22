@@ -406,7 +406,7 @@ const applyFilters = () => {
   byId("downloadCsv").disabled = shown === 0;
   byId("exportStatus").textContent = "";
   if (friendView) friendView.mark();
-  if (friendView && byId("friendMark").checked && listRows().length) showCounter();
+  if (friendView && byId("friendMark").checked && listRows().length && !aboutOpen()) showCounter();
   markRatingBands();
   showCompare();
 };

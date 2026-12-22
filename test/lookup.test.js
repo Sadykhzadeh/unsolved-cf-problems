@@ -184,3 +184,14 @@ test("a tag and a verdict that no problem of the next handle has are dropped", a
   assert.deepEqual(page.listed(), ["1522|C"]);
   assert.equal(page.text("chosenTags"), "");
 });
+
+test("a friend's list that arrives while About is open does not put the counter over it", async () => {
+  const page = await openPage({ search: "?handle=tourist&friend=Petr&friendmode=mark", answer: () => HISTORY });
+  page.byId("about").click();
+  await page.wait(2000);
+  assert.equal(page.calls.length, 2);
+  assert.equal(page.text("counter"), "");
+  page.byId("about").click();
+  await page.settle();
+  assert.equal(page.text("counter"), "😱 Count of problems: 2, 0 of these your friend has solved");
+});
