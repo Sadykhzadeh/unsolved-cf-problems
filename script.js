@@ -807,8 +807,8 @@ const showResults = () => {
     byId("table-list").replaceChildren();
     byId("tableCaption").textContent = "";
     drawn = [];
-    counter.textContent = !state.handle ? ""
-      : emptyKind(state.submissions) === "noSubmissions" ? text.noSubmissionsText : text.congratsText;
+    // With nothing looked up, the line is left to say what became of the lookup.
+    if (state.handle) counter.textContent = emptyKind(state.submissions) === "noSubmissions" ? text.noSubmissionsText : text.congratsText;
     return;
   }
   byId("table-main").hidden = false;
@@ -988,9 +988,13 @@ const lookup = async (handle, { force = false } = {}) => {
   const number = ++lookupNumber;
   setLoading("");
   const counter = byId("counter");
-  delete byId("table-list").dataset.showing;
   const sameHandle = state.savedAt !== null && state.handle.toLowerCase() === handle.toLowerCase();
 
+  // A lookup closes About: the list comes back, the same one or the next.
+  if (sameHandle && aboutOpen()) {
+    delete byId("table-list").dataset.showing;
+    showResults();
+  }
   if (!sameHandle) {
     clearResults();
     if (handle === "") {

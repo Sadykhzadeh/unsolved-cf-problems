@@ -71,3 +71,38 @@ test("while a saved list is checked for changes the page says so, until the answ
   await page.settle();
   assert.equal(page.text("savedAgo"), "Updated 2 minutes ago.");
 });
+
+test("opening and closing About during a lookup leaves the line on what became of it", async () => {
+  let finish;
+  const page = await openPage({ search: "?handle=tourist", answer: () => new Promise((resolve) => { finish = resolve; }) });
+  const about = async () => {
+    page.byId("about").click();
+    await page.settle();
+  };
+  await about();
+  assert.equal(page.text("counter"), "");
+  await about();
+  assert.equal(page.text("counter"), "Loading the submissions of tourist...");
+  await about();
+  finish(new TypeError("Failed to fetch"));
+  await page.settle();
+  await about();
+  assert.equal(page.text("counter"), ":( Could not reach Codeforces. Check your connection and try again.");
+  await about();
+  await about();
+  assert.equal(page.text("counter"), ":( Could not reach Codeforces. Check your connection and try again.");
+});
+
+test("searching for the same handle with About open brings the list back, also when the search fails", async () => {
+  let answer = HISTORY;
+  const page = await openPage({ search: "?handle=tourist", answer: () => answer });
+  page.byId("about").click();
+  await page.settle();
+  assert.deepEqual(page.listed(), []);
+  answer = new TypeError("Failed to fetch");
+  await page.lookup("tourist");
+  await page.wait(2000);
+  assert.deepEqual(page.listed(), ["1522|C", "1520|A"]);
+  assert.match(page.text("counter"), /Showing what was saved/);
+  assert.equal(page.byId("filters").hidden, false);
+});
