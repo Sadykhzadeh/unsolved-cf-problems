@@ -609,6 +609,7 @@ const render = () => {
   const { key, descending } = state.sort;
   drawn = rowsView.draw(sortRows(listRows(), key, descending), state.handle);
   applyFilters();
+  rowsView.refocus();
 
   for (const button of document.querySelectorAll("button.sort")) {
     const th = button.closest("th");

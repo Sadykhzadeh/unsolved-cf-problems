@@ -102,12 +102,37 @@ export const createRows = ({ byId, text, fill, anchor, lang, relativeTime, note,
   // refresh builds only the ones that changed. Rows belong to the handle they were built for.
   let kept = new Map();
   let keptFor = "";
+  let drawn = [];
+  // Where the keyboard focus was in the list before it was drawn: the row, by its place and
+  // its problem, and the cell.
+  let focus = null;
+
+  const noteFocus = () => {
+    const element = document.activeElement;
+    const tr = byId("table-list").contains(element) ? element.closest("tr") : null;
+    const at = drawn.findIndex(([other]) => other === tr);
+    focus = at < 0 ? null : {
+      element, at, key: problemKey(drawn[at][1]), cell: [...tr.children].indexOf(element.closest("td")),
+    };
+  };
+
+  // Moving or replacing a row drops the focus to the page. It goes back to where it was, or
+  // when that problem has left the list, to the row now in its place.
+  const refocus = () => {
+    if (!focus || document.activeElement === focus.element) return;
+    const shown = drawn.filter(([tr]) => !tr.hidden);
+    const [tr] = shown.find(([, problem]) => problemKey(problem) === focus.key)
+      ?? shown.find((row) => drawn.indexOf(row) >= focus.at) ?? shown.at(-1) ?? [];
+    const target = tr?.children[focus.cell]?.querySelector("a, button") ?? tr?.querySelector(".problemName");
+    target?.focus({ preventScroll: true });
+  };
 
   const draw = (problems, handle) => {
+    noteFocus();
     if (handle !== keptFor) kept = new Map();
     keptFor = handle;
     const next = new Map();
-    const drawn = problems.map((problem) => {
+    drawn = problems.map((problem) => {
       const key = problemKey(problem);
       const shown = shows(problem);
       let row = kept.get(key);
@@ -132,5 +157,5 @@ export const createRows = ({ byId, text, fill, anchor, lang, relativeTime, note,
     table.replaceChildren(fragment);
   };
 
-  return { draw };
+  return { draw, refocus };
 };

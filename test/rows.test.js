@@ -86,3 +86,32 @@ test("the solved counts and the notes on the problem ids reach the rows already 
   page.byId("upsolve").click();
   assert.equal(cells()[0].querySelector("a").title, "");
 });
+
+test("the keyboard focus stays on its row through a refresh, and moves to the next one when it is solved", async () => {
+  let answer = HISTORY;
+  const page = await openPage({ search: "?handle=tourist", answer: () => answer });
+  const focused = () => [page.document.activeElement.className, page.document.activeElement.closest("tr")?.querySelector(".problemId").textContent];
+  // Refresh itself takes a click, so the list is searched for again from the handle field.
+  const again = async () => {
+    await page.wait(2000);
+    page.byId("start").click();
+    await page.settle();
+  };
+  page.row("1520|A").querySelector("button.hide").focus();
+  answer = since(submission(1520, "A", "TIME_LIMIT_EXCEEDED", { rating: 1200, tags: ["dp"], at: later }));
+  await again();
+  assert.deepEqual(focused(), ["hide", "1520|A"], "its row was built again");
+  answer = [submission(1522, "C", "OK", { rating: 900, at: later }), ...answer];
+  await again();
+  assert.deepEqual(focused(), ["hide", "1520|A"], "its row moved");
+  answer = [submission(1520, "A", "OK", { rating: 1200, tags: ["dp"], at: later }), ...answer];
+  await again();
+  assert.deepEqual(focused(), ["hide", "1521|B"], "its problem was solved");
+});
+
+test("drawing the list does not take the focus from a field", async () => {
+  const page = await openPage({ search: "?handle=tourist", answer: () => HISTORY });
+  page.byId("searchTask").focus();
+  page.byId("ratingLabel").click();
+  assert.equal(page.document.activeElement.id, "searchTask");
+});
