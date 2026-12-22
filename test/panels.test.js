@@ -37,3 +37,14 @@ test("the contests of the handle looked up before do not replace those of the on
   page.byId("friendMark").click();
   assert.deepEqual(page.listed(), ["1520|A", "1522|C", "1600|G"], "the list is drawn again with Petr's contests");
 });
+
+test("a problem without a contest in the problem list does not cost the never-tried ones", async () => {
+  const problems = [{ problemsetName: "acmsguru", index: "553", name: "Sculpture", tags: [] }, ...PROBLEMSET.problems];
+  const page = await openPage({
+    search: "?handle=tourist&upsolve=1",
+    answer: (url) => (url.includes("problemset.problems") ? { problems, problemStatistics: [] }
+      : url.includes("user.rating") ? [{ contestId: 1520 }] : HISTORY),
+  });
+  await page.wait(5000);
+  assert.deepEqual(page.listed(), ["1520|A", "1522|C", "1520|F"]);
+});
