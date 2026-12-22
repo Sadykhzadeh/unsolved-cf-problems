@@ -48,3 +48,37 @@ test("a problem without a contest in the problem list does not cost the never-tr
   await page.wait(5000);
   assert.deepEqual(page.listed(), ["1520|A", "1522|C", "1520|F"]);
 });
+
+test("sorting the By tag table from the keyboard keeps the focus on the column", async () => {
+  const page = await openPage({ search: "?handle=tourist", answer: () => HISTORY });
+  page.byId("byTag").open = true;
+  page.fire(page.byId("byTag"), "toggle");
+  await page.settle();
+  const tags = () => page.byId("byTagBody").querySelectorAll("button.tag-chip").map((chip) => chip.textContent);
+  const button = () => page.byId("byTagBody").querySelector("button[data-key=\"median\"]");
+  button().focus();
+  page.press("Enter");
+  assert.deepEqual(tags(), ["graphs", "dp"]);
+  assert.equal(page.document.activeElement, button());
+  page.press("Enter");
+  assert.deepEqual(tags(), ["dp", "graphs"]);
+  assert.equal(page.document.activeElement, button());
+});
+
+test("a refresh leaves the focus on the weak tag or the rating band it was on", async () => {
+  const page = await openPage({ search: "?handle=tourist", answer: () => HISTORY });
+  const again = async () => {
+    await page.wait(2000);
+    page.byId("start").click();
+    await page.settle();
+  };
+  page.byId("weakTagsList").querySelector("[data-tag=\"graphs\"]").focus();
+  await again();
+  assert.equal(page.document.activeElement.dataset.tag, "graphs");
+  page.byId("ratingBars").children[0].focus();
+  page.press("End");
+  assert.equal(page.document.activeElement.dataset.from, "1500");
+  await again();
+  assert.equal(page.document.activeElement.dataset.from, "1500");
+  assert.equal(page.document.activeElement.isConnected, true);
+});

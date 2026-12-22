@@ -39,6 +39,7 @@ export const createRatingStrip = ({ byId, text, listRows, aboutOpen, applyFilter
     const buckets = listRows().length && !aboutOpen() ? ratingBuckets(listRows()) : [];
     byId("ratingStrip").hidden = !buckets.length;
     byId("ratingStripLabel").textContent = text.ratingStripLabel;
+    const focused = [...byId("ratingBars").children].includes(document.activeElement);
     const tallest = Math.max(1, ...buckets.map((bucket) => bucket.count));
     byId("ratingBars").replaceChildren(...buckets.map(({ from, to, count }) => {
       const band = document.createElement("button");
@@ -57,6 +58,8 @@ export const createRatingStrip = ({ byId, text, listRows, aboutOpen, applyFilter
       return band;
     }));
     markRatingBands();
+    // The bands are new, and the focus goes to the one Tab reaches, where it was.
+    if (focused) [...byId("ratingBars").children].find((band) => band.tabIndex === 0)?.focus();
   };
 
   // The one band Tab reaches, as the arrow keys last left it; before that the chosen
