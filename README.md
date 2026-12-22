@@ -57,6 +57,7 @@ Every problem a Codeforces user has tried and not solved, in one table.
   its rating history, or when the handle has a submission in it as a contestant,
   a virtual participant or out of competition; practice submissions do not count,
   so an unrated round or a virtual run is covered, and a contest only practised is not.
+  A handle that solved everything it tried is offered them too.
   The counter line says how many of the listed problems were never tried.
   Hovering a problem id says how many problems of its contest are solved.
 - Shows the unsolved problems by rating as a strip of bars above the list: a

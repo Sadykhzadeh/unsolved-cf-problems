@@ -47,6 +47,7 @@ import {
   solvedSummary,
   SORT_KEYS,
   sortRows,
+  staleCopies,
   submissionLink,
   tagCounts,
   unpackRows,
@@ -62,7 +63,7 @@ import { isBucket, ratingBandName, ratingBuckets } from "../rating-strip.js";
 import { weakTagName, weakTags } from "../tags.js";
 import {
   attachSolvedCounts, contestNote, contestProgress, listedCheck, packProblemset, ratedContestIds, ratedKey,
-  shareInFlight, staleRatings, tookPartIn, unpackProblemset, untriedRows,
+  shareInFlight, tookPartIn, unpackProblemset, untriedRows,
 } from "../lib-upsolve.js";
 import { csvTable, markdownTable } from "../lib-export.js";
 import { solvedSince } from "../lib-since.js";
@@ -1798,9 +1799,21 @@ test("the rated contests kept are those of the latest three handles, and only th
     { key: "rating.v1/c", savedAt: 300 },
     { key: "rating.v1/d", savedAt: 200 },
   ];
-  assert.deepEqual(staleRatings(kept), ["rating.v1/b"]);
-  assert.deepEqual(staleRatings(kept.slice(0, 3)), []);
-  assert.deepEqual(staleRatings([]), []);
+  assert.deepEqual(staleCopies(kept), ["rating.v1/b"]);
+  assert.deepEqual(staleCopies(kept.slice(0, 3)), []);
+  assert.deepEqual(staleCopies([]), []);
+});
+
+test("a saved copy stamped ahead of the clock, or not stamped, is dropped before any other", () => {
+  const now = 1_800_000_000_000;
+  const kept = [
+    { key: "ahead", savedAt: now + 86400_000 },
+    { key: "just now", savedAt: now },
+    { key: "unstamped" },
+    { key: "a little ahead", savedAt: now + 30_000 },
+    { key: "old", savedAt: now - 86400_000 },
+  ];
+  assert.deepEqual(staleCopies(kept, now).sort(), ["ahead", "unstamped"]);
 });
 
 test("the rated contests of a handle are kept under one encoded key per handle", () => {

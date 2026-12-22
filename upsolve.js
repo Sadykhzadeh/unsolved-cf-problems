@@ -1,10 +1,10 @@
 // The upsolve view: the problems of the contests a handle took part in that it has not
 // tried, the solved counts, and the notes on the problem ids. Read on first use (see
 // loadUpsolve() in script.js), so a visit that does not use the view does not read it.
-import { LookupFailure, describeFailure, fetchApi, isFresh } from "./lib.js";
+import { LookupFailure, describeFailure, fetchApi, isFresh, staleCopies } from "./lib.js";
 import {
   RATED_PREFIX, attachSolvedCounts, contestNote, contestProgress, listedCheck, packProblemset, ratedContestIds, ratedKey,
-  shareInFlight, staleRatings, tookPartIn, unpackProblemset, untriedRows,
+  shareInFlight, tookPartIn, unpackProblemset, untriedRows,
 } from "./lib-upsolve.js";
 
 export const createUpsolve = ({
@@ -83,9 +83,9 @@ export const createUpsolve = ({
       for (const request of await cache.keys()) {
         if (!request.url.startsWith(prefix)) continue;
         const entry = await (await cache.match(request))?.json().catch(() => null);
-        entries.push({ key: request.url, savedAt: entry?.savedAt ?? 0 });
+        entries.push({ key: request.url, savedAt: entry?.savedAt });
       }
-      for (const key of staleRatings(entries)) await cache.delete(key);
+      for (const key of staleCopies(entries)) await cache.delete(key);
     } catch {
       // Not pruned; the next lookup prunes again.
     }
@@ -151,12 +151,14 @@ export const createUpsolve = ({
     return progress;
   };
 
+  // The never-tried rows: none while the box is unticked, and null until they can be told.
   const extraRows = () => {
     if (countsShown()) attachSolvedCounts(state.rows, upsolveData.problems);
     progressFor();
-    const ready = byId("upsolve").checked && state.solved && upsolveData.problems && upsolveData.contests
+    if (!byId("upsolve").checked) return [];
+    const ready = state.solved && upsolveData.problems && upsolveData.contests
       && upsolveData.handle === state.handle.toLowerCase();
-    return ready ? untriedRows(upsolveData.problems, tookPartIn(upsolveData.contests, state.solved.taken), listedCheckFor()) : [];
+    return ready ? untriedRows(upsolveData.problems, tookPartIn(upsolveData.contests, state.solved.taken), listedCheckFor()) : null;
   };
 
   const note = (contestId, template) => contestNote(progressFor(), contestId, template);

@@ -10,7 +10,7 @@ const script = readFileSync(new URL("../script.js", import.meta.url), "utf8");
 test("a download of hide.js that failed is made again, and the list says so instead of staying on Loading", () => {
   const show = /const showResults = \(\) => \{([\s\S]*?)const counter = /.exec(script);
   assert.ok(show, "script.js has showResults");
-  assert.match(show[1], /loadHideView\(\)\.then\(\(\) => showResults\(\), \(error\) => \{[^}]*byId\("counter"\)\.textContent = failureText\(error, state\.handle\);/, "the counter says why the rows are not drawn");
+  assert.match(show[1], /loadHideView\(\)\.then\(\(\) => showResults\(\), notRead\("counter"\)\);/, "the counter says why the rows are not drawn");
 });
 
 const once = new Function(`${/^const once = [\s\S]*?\n\};$/m.exec(script)[0]}\nreturn once;`)();
@@ -35,9 +35,8 @@ test("a module whose download failed is downloaded again by the next call, and o
 });
 
 test("every module the script reads on first use is read through once, so none is kept as a rejected import", () => {
-  // The export code is awaited where it is used, so a click after a failure asks again.
-  const imports = [...script.matchAll(/^(?!.*await import).*import\("\.\/(\w[\w-]*)\.js"\).*$/gm)];
-  assert.ok(imports.length >= 11, "the lines that read a module on first use are found");
+  const imports = [...script.matchAll(/^.*import\("\.\/(\w[\w-]*)\.js"\).*$/gm)];
+  assert.ok(imports.length >= 12, "the lines that read a module on first use are found");
   for (const [line, file] of imports) assert.match(line, /once\(\(\) => import\(/, `${file}.js is read through once`);
   assert.doesNotMatch(script, /\w+Load \?\?= /);
 });

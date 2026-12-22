@@ -511,7 +511,9 @@ export const unpackRows = (packed) => {
       if (item[i] !== null) row[field] = item[i];
     });
     const contest = Number.isFinite(row.contestId) || typeof row.problemsetName === "string";
-    if (!contest || typeof row.index !== "string" || typeof row.name !== "string") {
+    // A time that is not a number cannot be shown as a date.
+    if (!contest || typeof row.index !== "string" || typeof row.name !== "string"
+      || (row.lastTime !== undefined && !Number.isFinite(row.lastTime))) {
       return null;
     }
     row.tags = Array.isArray(row.tags) ? row.tags : [];
@@ -898,6 +900,14 @@ export const emptyDigest = (now) => ({ cutoff: 0, count: 0, builtAt: now, state:
 export const isFresh = (savedAt, now, maxAge, slack) => now - savedAt < maxAge && savedAt - now <= slack;
 
 export const CLOCK_SLACK_SECONDS = 60;
+
+// The keys of the saved copies to drop, so that the newest few remain. Each copy is
+// { key, savedAt } in milliseconds. One with no stamp, or stamped ahead of the clock, goes
+// first: it would otherwise outlast every copy saved since.
+export const staleCopies = (copies, now = Date.now()) => {
+  const at = ({ savedAt }) => (savedAt <= now + CLOCK_SLACK_SECONDS * 1000 ? savedAt : 0);
+  return [...copies].sort((a, b) => at(b) - at(a)).slice(KEEP_HANDLES).map(({ key }) => key);
+};
 
 export const isUsableDigest = (digest, now) => Boolean(digest)
   && isFresh(digest.builtAt, now, REBUILD_AFTER_SECONDS, CLOCK_SLACK_SECONDS);

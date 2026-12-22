@@ -118,7 +118,8 @@ td {
     font-size: 0.8em
 }
 
-#filters[hidden] {
+#filters[hidden],
+#filters.only-upsolve > :not(.wide, #upsolveStatus) {
     display: none
 }
 
