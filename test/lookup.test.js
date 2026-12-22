@@ -135,3 +135,13 @@ test("a saved list with a damaged time is looked up again instead of leaving the
   assert.deepEqual(page.listed(), ["1522|C", "1520|A"]);
   assert.equal(page.calls.length, 1);
 });
+
+test("a clock set back between two lookups does not hold the second one", async () => {
+  const page = await openPage({ search: "?handle=tourist", answer: () => HISTORY });
+  page.setClock(OPENED - HOUR);
+  await page.lookup("Petr");
+  assert.equal(page.calls.length, 1, "calls stay two seconds apart");
+  await page.wait(2000);
+  assert.equal(page.calls.length, 2);
+  assert.equal(page.byId("tableCaption").textContent, "Problems Petr has tried and not solved");
+});

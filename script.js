@@ -861,16 +861,17 @@ const setLoading = (handle) => {
 
 // Codeforces asks for no more than one API call every two seconds, and
 // answers "Call limit exceeded" past that. A call waits for its turn, and is
-// not made at all if nothing wants it by then.
+// not made at all if nothing wants it by then. The wait is measured on a clock that
+// setting the time does not move, or a step back would hold every call for as long.
 const API_GAP = 2000;
 let lastCallAt = -Infinity;
 
 const waitForTurn = async (wanted) => {
-  while (Date.now() < lastCallAt + API_GAP) {
-    await new Promise((resolve) => setTimeout(resolve, lastCallAt + API_GAP - Date.now()));
+  while (performance.now() < lastCallAt + API_GAP) {
+    await new Promise((resolve) => setTimeout(resolve, lastCallAt + API_GAP - performance.now()));
   }
   if (!wanted()) return false;
-  lastCallAt = Date.now();
+  lastCallAt = performance.now();
   return true;
 };
 
