@@ -806,9 +806,13 @@ const showResults = () => {
   showTagTable();
   showCompare();
   showRatingStrip();
-  if (!listRows().length) {
+  // A handle that solved everything it tried has nothing to filter, but may still
+  // want the problems it never tried.
+  const nothingListed = !listRows().length;
+  byId("filters").hidden = nothingListed && !state.submissions;
+  byId("filters").classList.toggle("only-upsolve", nothingListed);
+  if (nothingListed) {
     byId("table-main").hidden = true;
-    byId("filters").hidden = true;
     byId("table-list").replaceChildren();
     byId("tableCaption").textContent = "";
     drawn = [];
@@ -817,7 +821,6 @@ const showResults = () => {
     return;
   }
   byId("table-main").hidden = false;
-  byId("filters").hidden = false;
   showCounter();
   byId("tableCaption").textContent = fill(text.captionText, { handle: state.handle });
   render();

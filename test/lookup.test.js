@@ -220,3 +220,25 @@ test("the upsolve box says when its code cannot be downloaded, until it is untic
   await page.wait(5000);
   assert.deepEqual(page.listed(), ["1522|C", "1520|A", "1520|F"]);
 });
+
+test("a handle that solved everything it tried can still ask for the problems it never tried", async () => {
+  const solved = [submission(1520, "A", "OK", { rating: 1200, tags: ["dp"] })];
+  const page = await openPage({ search: "?handle=tourist", answer: (url) => (url.includes("user.status") ? solved : api(url)) });
+  assert.match(page.text("counter"), /^Congratulations/);
+  assert.equal(page.byId("filters").hidden, false);
+  assert.equal(page.byId("filters").classList.contains("only-upsolve"), true);
+  page.byId("upsolve").click();
+  await page.settle();
+  assert.equal(page.text("upsolveStatus"), "Loading the problem list and the contests of tourist...");
+  await page.wait(5000);
+  assert.deepEqual(page.listed(), ["1520|F"]);
+  assert.equal(page.byId("filters").classList.contains("only-upsolve"), false);
+  page.byId("upsolve").click();
+  assert.match(page.text("counter"), /^Congratulations/);
+});
+
+test("a handle with no submissions gets no filters", async () => {
+  const page = await openPage({ search: "?handle=tourist", answer: () => [] });
+  assert.equal(page.text("counter"), "There are no submissions from this user yet.");
+  assert.equal(page.byId("filters").hidden, true);
+});
