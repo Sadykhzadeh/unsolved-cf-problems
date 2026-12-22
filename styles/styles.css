@@ -540,6 +540,10 @@ th[aria-sort="descending"] .sort::after {
     max-width: 40em
 }
 
+#byTagBody table {
+    margin: 0 auto
+}
+
 #compareBody ul {
     list-style: none;
     padding: 0
