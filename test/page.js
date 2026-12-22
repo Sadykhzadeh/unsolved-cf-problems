@@ -381,7 +381,10 @@ const parse = (source) => {
     at.append(element);
     if (!VOID.has(tag)) at = element;
   }
-  return root.children[0];
+  // The page itself has nothing above it, which is how an element knows it is in the page.
+  const page = root.children[0];
+  page.parentElement = null;
+  return page;
 };
 
 // Every module but the script is loaded beforehand, so that a page asking for one gets it

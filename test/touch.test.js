@@ -18,7 +18,7 @@ const touchBlock = () => {
 };
 
 test("on a touch screen the small buttons, links, fields and labels are at least 32px tall", () => {
-  const block = touchBlock();
+  const block = touchBlock().replace(/\/\*[\s\S]*?\*\//g, "");
   const rules = block.split("}").map((part) => part.split("{").slice(-2));
   for (const selector of ["#refresh", "#pick", "#copyMarkdown", "#downloadCsv", ".tag-chip", "summary", ".check", "#filters input", "#handle", "td a", ".sort", ".hide"]) {
     const rule = rules.find(([head, body]) => body && head.split(",").some((part) => part.trim() === selector));
