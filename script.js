@@ -204,7 +204,7 @@ const currentParams = () => ({
   days: byId("withinDays").value,
   noGym: byId("noGym").checked,
   noSpecial: byId("noSpecial").checked,
-  friend: friend.handle,
+  friend: chosenFriend,
   inRound: byId("inRound").checked,
   showTags: byId("doNotShowTags").checked,
   upsolve: byId("upsolve").checked,
@@ -326,6 +326,12 @@ const failureText = (error, handle) => {
   }
   const { kind, detail } = error.failure;
   return fill(text[`${kind}Text`], { handle, detail });
+};
+
+// Says on the line `id` that a view's code could not be read.
+const notRead = (id) => (error) => {
+  console.error(error);
+  byId(id).textContent = failureText(error);
 };
 
 // The last lookup, kept so that showing tags or filtering redraws from memory
@@ -790,10 +796,7 @@ const showResults = () => {
   if (aboutOpen()) return;
   // Rows are drawn once the problems put out of sight are known.
   if (!hideView && listRows().length) {
-    loadHideView().then(() => showResults(), (error) => {
-      console.error(error);
-      byId("counter").textContent = failureText(error, state.handle);
-    });
+    loadHideView().then(() => showResults(), notRead("counter"));
     return;
   }
   const counter = byId("counter");
@@ -965,7 +968,7 @@ const loadUpsolve = once(() => import("./upsolve.js").then(({ createUpsolve }) =
 
 const ensureUpsolve = () => {
   if (!upsolve && !byId("upsolve").checked && state.sort.key !== "solved") return;
-  loadUpsolve().then((view) => view.ensure());
+  loadUpsolve().then((view) => view.ensure(), notRead("upsolveStatus"));
 };
 
 const upsolveShown = () => Boolean(upsolve?.shown());
@@ -981,6 +984,7 @@ byId("upsolve").addEventListener("change", () => {
     ensureUpsolve();
   } else {
     upsolve?.off();
+    byId("upsolveStatus").textContent = "";
     refreshList();
   }
   syncUrl();
@@ -1111,6 +1115,7 @@ window.addEventListener("popstate", () => {
 // A friend's code is read the first time a friend is chosen, from the field or a
 // link. With no friend there is nothing to read, and nothing to do.
 let friendView = null;
+let chosenFriend = "";
 const loadFriendView = once(() => import("./friend.js").then(({ createFriend }) => {
   friendView = createFriend({
     friend, byId, text, fill, failureText, waitForTurn, lang, FRESH_FOR, CLOCK_SLACK,
@@ -1121,12 +1126,13 @@ const loadFriendView = once(() => import("./friend.js").then(({ createFriend }) 
 
 const loadFriend = (handle) => {
   if (!handle && !friendView) return;
-  loadFriendView().then((view) => view.load(handle));
+  loadFriendView().then((view) => view.load(handle), notRead("friendStatus"));
 };
 
 const chooseFriend = () => {
   const handle = parseHandle(byId("friend").value);
   byId("friend").value = handle;
+  chosenFriend = handle;
   loadFriend(handle);
 };
 

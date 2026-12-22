@@ -10,7 +10,7 @@ const script = readFileSync(new URL("../script.js", import.meta.url), "utf8");
 test("a download of hide.js that failed is made again, and the list says so instead of staying on Loading", () => {
   const show = /const showResults = \(\) => \{([\s\S]*?)const counter = /.exec(script);
   assert.ok(show, "script.js has showResults");
-  assert.match(show[1], /loadHideView\(\)\.then\(\(\) => showResults\(\), \(error\) => \{[^}]*byId\("counter"\)\.textContent = failureText\(error, state\.handle\);/, "the counter says why the rows are not drawn");
+  assert.match(show[1], /loadHideView\(\)\.then\(\(\) => showResults\(\), notRead\("counter"\)\);/, "the counter says why the rows are not drawn");
 });
 
 const once = new Function(`${/^const once = [\s\S]*?\n\};$/m.exec(script)[0]}\nreturn once;`)();

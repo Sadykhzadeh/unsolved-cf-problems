@@ -195,3 +195,28 @@ test("a friend's list that arrives while About is open does not put the counter 
   await page.settle();
   assert.equal(page.text("counter"), "😱 Count of problems: 2, 0 of these your friend has solved");
 });
+
+test("a friend whose code cannot be downloaded is said so, stays in the link, and loads on the next try", async () => {
+  const page = await openPage({ search: "?handle=tourist&friend=Petr", answer: () => HISTORY, without: ["friend.js"] });
+  await page.wait(300);
+  assert.equal(page.text("friendStatus"), ":( Could not reach Codeforces. Check your connection and try again.");
+  assert.equal(new URLSearchParams(page.entries().at(-1)).get("friend"), "Petr");
+  page.download("friend.js");
+  page.type("friend", "Petr", "change");
+  await page.wait(2000);
+  assert.equal(page.text("friendStatus"), "");
+  assert.equal(page.calls.length, 2);
+});
+
+test("the upsolve box says when its code cannot be downloaded, until it is unticked", async () => {
+  const page = await openPage({ search: "?handle=tourist", answer: api, without: ["upsolve.js"] });
+  page.byId("upsolve").click();
+  await page.settle();
+  assert.equal(page.text("upsolveStatus"), ":( Could not reach Codeforces. Check your connection and try again.");
+  page.byId("upsolve").click();
+  assert.equal(page.text("upsolveStatus"), "");
+  page.download("upsolve.js");
+  page.byId("upsolve").click();
+  await page.wait(5000);
+  assert.deepEqual(page.listed(), ["1522|C", "1520|A", "1520|F"]);
+});
