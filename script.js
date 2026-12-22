@@ -607,7 +607,7 @@ const render = () => {
   byId("solvedTD").hidden = !upsolveShown();
   byId("table-list").classList.toggle("no-solved", !upsolveShown());
   const { key, descending } = state.sort;
-  drawn = rowsView.draw(sortRows(listRows(), key, descending));
+  drawn = rowsView.draw(sortRows(listRows(), key, descending), state.handle);
   applyFilters();
 
   for (const button of document.querySelectorAll("button.sort")) {
@@ -988,17 +988,8 @@ const ensureUpsolve = () => {
 
 const upsolveShown = () => Boolean(upsolve?.shown());
 
-// The solved counts and the notes on the problem ids belong to one history: when
-// that changes, the rows are built again.
-let countsWere = null;
-
 const refreshList = () => {
   if (state.savedAt === null) return;
-  const shownKey = upsolve ? upsolve.shownFor() : null;
-  if (shownKey !== countsWere) {
-    rowsView?.forget();
-    countsWere = shownKey;
-  }
   fillTagFilter();
   showResults();
 };

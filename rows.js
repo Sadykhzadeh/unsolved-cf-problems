@@ -91,26 +91,46 @@ export const createRows = ({ byId, text, fill, anchor, lang, relativeTime, note,
     return row;
   };
 
-  // The rows built so far, by problem: a re-sort moves them rather than building them
-  // again, which took 64 ms for 2500 rows.
-  let built = new WeakMap();
+  // Everything a row shows, so that the same problem read again keeps its row.
+  const shows = (problem) => JSON.stringify([
+    problem.name, problem.tags, problem.rating, problem.solvedCount, problem.tries, problem.verdict,
+    problem.passedTestCount, problem.testset, problem.lastTime, problem.submissionId, note(problem),
+    problem.lastTime && relativeAge(Date.now() - problem.lastTime * 1000),
+  ]);
 
-  const draw = (problems) => {
+  // The rows on the list by problem key, each with what it shows: a sort moves them, and a
+  // refresh builds only the ones that changed. Rows belong to the handle they were built for.
+  let kept = new Map();
+  let keptFor = "";
+
+  const draw = (problems, handle) => {
+    if (handle !== keptFor) kept = new Map();
+    keptFor = handle;
+    const next = new Map();
     const drawn = problems.map((problem) => {
-      if (!built.has(problem)) built.set(problem, build(problem));
-      return [built.get(problem), problem];
+      const key = problemKey(problem);
+      const shown = shows(problem);
+      let row = kept.get(key);
+      if (row?.shown !== shown) row = { tr: build(problem), shown };
+      next.set(key, row);
+      return [row.tr, problem];
     });
-    // Into one fragment first, and into the page once.
-    const fragment = document.createDocumentFragment();
-    for (const [tr] of drawn) fragment.append(tr);
-    byId("table-list").replaceChildren(fragment);
+    kept = next;
+    place(drawn.map(([tr]) => tr));
     return drawn;
   };
 
-  // Forgets the rows, for when what they show besides the problem has changed.
-  const forget = () => {
-    built = new WeakMap();
+  // Puts the rows in the table in this order. When they are there already nothing is
+  // touched, since taking thousands of rows out and in again lays them all out anew.
+  const place = (rows) => {
+    const table = byId("table-list");
+    const there = table.children;
+    if (rows.length === there.length && rows.every((tr, i) => tr === there[i])) return;
+    // Into one fragment first, and into the page once.
+    const fragment = document.createDocumentFragment();
+    fragment.append(...rows);
+    table.replaceChildren(fragment);
   };
 
-  return { draw, forget };
+  return { draw };
 };
