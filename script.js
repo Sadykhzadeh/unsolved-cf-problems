@@ -779,6 +779,10 @@ const ago = (savedAt) => {
 // The About panel takes the place of the results, the line saying how old
 // they are included.
 const aboutOpen = () => byId("table-list").dataset.showing === "about";
+const closeAbout = () => {
+  delete byId("table-list").dataset.showing;
+  byId("about").setAttribute("aria-expanded", "false");
+};
 
 const showFreshness = () => {
   const line = byId("freshness");
@@ -850,7 +854,7 @@ const clearResults = () => {
   byId("byTag").hidden = true;
   byId("compare").hidden = true;
   byId("table-list").replaceChildren();
-  delete byId("table-list").dataset.showing;
+  closeAbout();
 };
 
 // A response that arrives after a newer lookup started is dropped.
@@ -1002,7 +1006,7 @@ const lookup = async (handle, { force = false } = {}) => {
 
   // A lookup closes About: the list comes back, the same one or the next.
   if (sameHandle && aboutOpen()) {
-    delete byId("table-list").dataset.showing;
+    closeAbout();
     showResults();
   }
   if (!sameHandle) {
@@ -1152,7 +1156,7 @@ byId("friendMark").addEventListener("change", () => {
 // The About panel has its own code, read the first time it is opened.
 let aboutView = null;
 const loadAbout = once(() => import("./about.js").then(({ createAbout }) => {
-  aboutView = createAbout({ byId, text, lang, anchor, aboutOpen, showResults });
+  aboutView = createAbout({ byId, text, lang, anchor, aboutOpen, closeAbout, showResults });
   return aboutView;
 }));
 byId("about").addEventListener("click", () => {

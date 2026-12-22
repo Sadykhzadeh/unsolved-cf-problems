@@ -1,6 +1,6 @@
 // The About panel: the project's links, shown in place of the results. Read the first
 // time it is opened (see the About button in script.js).
-export const createAbout = ({ byId, text, lang, anchor, aboutOpen, showResults }) => {
+export const createAbout = ({ byId, text, lang, anchor, aboutOpen, closeAbout, showResults }) => {
   // What the counter said when About took its place: that a list is loading, or why it is not.
   let said = "";
 
@@ -19,7 +19,7 @@ export const createAbout = ({ byId, text, lang, anchor, aboutOpen, showResults }
     const counter = byId("counter");
     if (aboutOpen()) {
       tableList.replaceChildren();
-      delete tableList.dataset.showing;
+      closeAbout();
       if (!counter.textContent) counter.textContent = said;
       showResults();
       return;
@@ -47,6 +47,7 @@ export const createAbout = ({ byId, text, lang, anchor, aboutOpen, showResults }
 
     tableList.replaceChildren(row);
     tableList.dataset.showing = "about";
+    byId("about").setAttribute("aria-expanded", "true");
   };
   return { toggle };
 };

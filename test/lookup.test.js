@@ -244,3 +244,23 @@ test("a handle with no submissions gets no filters", async () => {
   assert.equal(page.text("counter"), "There are no submissions from this user yet.");
   assert.equal(page.byId("filters").hidden, true);
 });
+
+test("the About button tells a screen reader whether its panel is open, also once a lookup closed it", async () => {
+  const page = await openPage({ search: "?handle=tourist", answer: () => HISTORY });
+  const expanded = () => page.byId("about").getAttribute("aria-expanded");
+  const about = async () => {
+    page.byId("about").click();
+    await page.settle();
+  };
+  assert.equal(expanded(), "false");
+  await about();
+  assert.equal(expanded(), "true");
+  await about();
+  assert.equal(expanded(), "false");
+  await about();
+  await page.lookup("tourist");
+  assert.equal(expanded(), "false");
+  await about();
+  await page.lookup("Petr");
+  assert.equal(expanded(), "false");
+});
