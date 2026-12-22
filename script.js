@@ -411,37 +411,17 @@ const applyFilters = () => {
   showCompare();
 };
 
-// The rows on screen, in the order they show, for the export.
-const visibleRows = () => drawn.filter(([tr]) => !tr.hidden).map(([, row]) => row);
-
-byId("copyMarkdown").addEventListener("click", async () => {
-  const rows = visibleRows();
-  try {
-    const { markdownTable } = await import("./lib-export.js");
-    await navigator.clipboard.writeText(markdownTable(rows));
-    byId("exportStatus").textContent = fill(text.copiedText, { count: rows.length });
-  } catch {
-    // Clipboard access is refused outside a secure page, or by the browser.
-    byId("exportStatus").textContent = text.copyFailedText;
-  }
-});
-
-// The CSV starts with a byte order mark, so a spreadsheet reads the names as UTF-8.
-byId("downloadCsv").addEventListener("click", async () => {
-  try {
-    const { csvTable } = await import("./lib-export.js");
-    const blob = new Blob(["﻿", csvTable(visibleRows())], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `unsolved-${state.handle.replace(/[^\w-]/g, "_") || "problems"}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch {
-    // The export module is read on first use; if that read fails, the page says so.
-    byId("exportStatus").textContent = text.downloadFailedText;
-  }
-});
+// The export buttons share their code, read the first time either is pressed. If that
+// read fails, the page says so.
+const loadExport = once(() => import("./export.js").then(({ createExport }) => createExport({ byId, text, fill, state })));
+for (const [id, failed] of [["copyMarkdown", "copyFailedText"], ["downloadCsv", "downloadFailedText"]]) {
+  byId(id).addEventListener("click", () => {
+    const rows = drawn.filter(([tr]) => !tr.hidden).map(([, row]) => row);
+    loadExport().then((view) => view[id](rows)).catch(() => {
+      byId("exportStatus").textContent = text[failed];
+    });
+  });
+}
 
 // The tags the list is narrowed to, and whether a problem needs all of them
 // or any. The list offers the tags that occur among the rows, with counts, and
