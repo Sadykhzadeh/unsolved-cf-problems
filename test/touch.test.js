@@ -44,6 +44,13 @@ test("the narrow-screen rule that lets a date wrap beats the one that keeps it o
   assert.ok(moreSpecific || later, "the wrapping rule is not overridden by the default one");
 });
 
+test("a panel's summary keeps the arrow that says it opens", () => {
+  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!selectors.split(",").some((selector) => selector.trim() === "summary")) continue;
+    assert.doesNotMatch(body, /display:/, "a summary that is not a list item has no arrow");
+  }
+});
+
 test("the mouse layout does not take the touch sizes", () => {
   assert.ok(!/min-height:\s*36px/.test(css.replace(touchBlock(), "")));
 });

@@ -196,7 +196,8 @@ export const createUpsolve = ({
       // only needed for the never-tried problems, so they wait for the box.
       if (byId("upsolve").checked) {
         const rated = await loadRatedContests(handle, wanted);
-        if (!rated) return;
+        // An answer for a handle that has left the screen is kept for its next visit only.
+        if (!rated || !wanted()) return;
         upsolveData.contests = rated.ids;
         upsolveData.contestsAt = rated.savedAt;
         upsolveData.handle = handle.toLowerCase();

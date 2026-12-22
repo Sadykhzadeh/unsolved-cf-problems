@@ -320,8 +320,7 @@ td {
     #copyMarkdown,
     #downloadCsv,
     #tagMode,
-    .tag-chip,
-    summary {
+    .tag-chip {
         display: inline-flex;
         align-items: center;
         min-height: 36px
@@ -349,6 +348,11 @@ td {
     .hide {
         min-width: 28px;
         min-height: 36px
+    }
+
+    /* Laid out as flex, a summary would lose the arrow that says it opens. */
+    summary {
+        padding: 10px 0
     }
 
     td a {
@@ -537,6 +541,10 @@ th[aria-sort="descending"] .sort::after {
     max-width: 40em
 }
 
+#byTagBody table {
+    margin: 0 auto
+}
+
 #compareBody ul {
     list-style: none;
     padding: 0
@@ -558,7 +566,8 @@ th[aria-sort="descending"] .sort::after {
     cursor: pointer
 }
 
-#tagMode[hidden] {
+#tagMode[hidden],
+#showHiddenBox[hidden] {
     display: none
 }
 

@@ -104,7 +104,7 @@ export default {
     solvedSinceText: "Solved since the saved copy this lookup replaced, saved {ago}: {count}.",
     solvedSinceNoneText: "None of the problems unsolved in the saved copy this lookup replaced, saved {ago}, is solved now.",
     solvedLabel: "Solved by",
-    solvedTitle: "Accepted submissions by everyone, as the problemset counts them",
+    solvedTitle: "How many people solved it, as the problemset counts them",
     ratingStripLabel: "Unsolved by rating:",
     ratingBandLabel: "Rating {from} to {to}: {count} unsolved, filter by this range",
     ratingBandTitle: "Click to keep only these ratings; click the chosen band again to clear it.",

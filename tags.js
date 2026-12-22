@@ -33,7 +33,9 @@ export const createTags = ({ byId, text, fill, state, chosen, addTag }) => {
     const weak = weakTags(state.rows, state.solvedTags);
     byId("weakTags").hidden = !weak.length;
     byId("weakTagsLabel").textContent = text.weakTagsLabel;
-    byId("weakTagsList").replaceChildren(...weak.map(({ tag, solved, attempted, unsolved }) => {
+    const list = byId("weakTagsList");
+    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.tag : null;
+    list.replaceChildren(...weak.map(({ tag, solved, attempted, unsolved }) => {
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "tag-chip";
@@ -43,6 +45,8 @@ export const createTags = ({ byId, text, fill, state, chosen, addTag }) => {
       chip.setAttribute("aria-label", weakTagName({ tag, solved, attempted, unsolved }, text.weakTagName));
       return chip;
     }));
+    // The focus was on a chip that is gone: it goes to the same tag, or to the first one.
+    if (focused) ([...list.children].find((chip) => chip.dataset.tag === focused) ?? list.children[0])?.focus();
   };
 
   byId("weakTagsList").addEventListener("click", (event) => {
