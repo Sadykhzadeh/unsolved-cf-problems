@@ -18,7 +18,7 @@ test("the list on screen is copied as Markdown and downloaded as CSV, as filtere
   assert.equal(page.copied.length, 1);
   assert.match(page.copied[0], /1520\\\|A/);
   assert.doesNotMatch(page.copied[0], /1522/);
-  assert.equal(page.text("exportStatus"), "Copied 1 problems as a Markdown table.");
+  assert.equal(page.text("exportStatus"), "Problems copied as a Markdown table: 1.");
   const files = [];
   const { createObjectURL } = URL;
   URL.createObjectURL = (blob) => {
@@ -47,7 +47,7 @@ test("an export whose code cannot be downloaded says so, and works once it can b
   page.download("export.js");
   page.byId("copyMarkdown").click();
   await page.settle();
-  assert.equal(page.text("exportStatus"), "Copied 2 problems as a Markdown table.");
+  assert.equal(page.text("exportStatus"), "Problems copied as a Markdown table: 2.");
 });
 
 test("while a saved list is checked for changes the page says so, until the answer or the failure is in", async () => {

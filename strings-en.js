@@ -83,7 +83,7 @@ export default {
     weakTagName: "{tag}: {unsolved} of {attempted} unsolved, filter by this tag",
     copyMarkdownButton: "Copy as Markdown",
     downloadCsvButton: "Download CSV",
-    copiedText: "Copied {count} problems as a Markdown table.",
+    copiedText: "Problems copied as a Markdown table: {count}.",
     copyFailedText: "Could not copy here. Download the CSV instead.",
     downloadFailedText: "Could not download the CSV here.",
     upsolveLabel: "Include problems I never tried from contests I took part in",
