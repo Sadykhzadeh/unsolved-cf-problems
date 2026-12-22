@@ -157,4 +157,8 @@ dependencies to install:
 npm test
 ```
 
+`test/page.js` runs the page itself there, `script.js` included, in a small stand-in for
+the browser, with a storage, a clock and a Codeforces that answer from the test. It lays
+nothing out, so how the page looks still needs a browser.
+
 ### Author - [Azer Sadykhzadeh](https://github.com/sadykhzadeh).

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 // The page's content security policy, and the markup and scripts it has to allow:
 // nothing inline, and no evaluation of text as code.
@@ -27,8 +27,7 @@ test("the markup has no inline style, script or event handler that the policy wo
 });
 
 test("the scripts never turn text into code or markup", () => {
-  for (const file of ["script.js", "lib.js", "friend.js", "upsolve.js", "lib-upsolve.js", "lib-export.js",
-    "hide.js", "keys.js", "tags.js", "tagtable.js", "rating-strip.js", "about.js", "compare.js", "lib-compare.js"]) {
+  for (const file of readdirSync(root).filter((name) => name.endsWith(".js"))) {
     assert.doesNotMatch(read(file), /\beval\(|new Function\(|\.innerHTML\s*=|insertAdjacentHTML\(/, file);
   }
 });
