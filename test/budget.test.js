@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
 // What a first visit to the English page downloads before a lookup: the page, the
@@ -58,7 +58,11 @@ test("the first visit to the English page downloads no more than its budget", ()
 
 test("the lazily imported modules are not part of the first visit", () => {
   const files = firstVisitFiles();
-  for (const lazy of ["upsolve.js", "lib-upsolve.js", "lib-export.js", "friend.js", "rating-strip.js", "tags.js", "tagtable.js", "about.js", "hide.js", "keys.js", "help.js", "since.js", "lib-since.js", "compare.js", "lib-compare.js", "strings-ru.js"]) {
+  const modules = readdirSync(root).filter((file) => file.endsWith(".js"));
+  const named = modules
+    .flatMap((file) => [...read(file).toString("utf8").matchAll(/\bimport\("\.\/([\w-]+\.js)"\)/g)].map((match) => match[1]));
+  assert.ok(named.includes("friend.js"), "the modules read on first use are found");
+  for (const lazy of [...named, ...modules.filter((file) => file.startsWith("lib-")), "strings-ru.js"]) {
     assert.equal(files.includes(lazy), false, `${lazy} is read on first use, not on a first visit`);
   }
 });

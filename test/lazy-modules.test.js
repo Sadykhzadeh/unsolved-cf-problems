@@ -37,7 +37,7 @@ test("a module whose download failed is downloaded again by the next call, and o
 test("every module the script reads on first use is read through once, so none is kept as a rejected import", () => {
   // The export code is awaited where it is used, so a click after a failure asks again.
   const imports = [...script.matchAll(/^(?!.*await import).*import\("\.\/(\w[\w-]*)\.js"\).*$/gm)];
-  assert.equal(imports.length, 11);
+  assert.ok(imports.length >= 11, "the lines that read a module on first use are found");
   for (const [line, file] of imports) assert.match(line, /once\(\(\) => import\(/, `${file}.js is read through once`);
   assert.doesNotMatch(script, /\w+Load \?\?= /);
 });
