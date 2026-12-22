@@ -771,19 +771,17 @@ const ago = (savedAt) => {
 // they are included.
 const aboutOpen = () => byId("table-list").dataset.showing === "about";
 
-const showFreshness = (refreshing) => {
+const showFreshness = () => {
   const line = byId("freshness");
   line.hidden = !state.savedAt || aboutOpen();
   if (line.hidden) return;
-  byId("savedAgo").textContent = refreshing
+  byId("savedAgo").textContent = loadingHandle
     ? text.refreshingText
     : fill(text.updatedText, { ago: ago(state.savedAt) });
 };
 
 // Keeps "updated 3 minutes ago" true while the page stays open.
-setInterval(() => {
-  if (!byId("freshness").hidden && !loadingHandle) showFreshness(false);
-}, 30 * 1000);
+setInterval(showFreshness, 30 * 1000);
 
 // Results that arrive while About is open wait until it is closed.
 const showResults = () => {
@@ -797,7 +795,7 @@ const showResults = () => {
     return;
   }
   const counter = byId("counter");
-  showFreshness(false);
+  showFreshness();
   byId("solvedSince").hidden = byId("solvedSince").dataset.handle !== state.handle || aboutOpen();
   showWeakTags();
   showTagTable();
@@ -859,6 +857,7 @@ let loadingHandle = "";
 const setLoading = (handle) => {
   loadingHandle = handle.toLowerCase();
   byId("refresh").setAttribute("aria-disabled", String(handle !== ""));
+  showFreshness();
 };
 
 // Codeforces asks for no more than one API call every two seconds, and
@@ -1013,8 +1012,7 @@ const lookup = async (handle, { force = false } = {}) => {
   if (!force && state.savedAt !== null && isFresh(state.savedAt, Date.now(), FRESH_FOR, CLOCK_SLACK)) return;
 
   setLoading(handle);
-  if (state.savedAt !== null) showFreshness(true);
-  else counter.textContent = fill(text.loadingText, { handle });
+  if (state.savedAt === null) counter.textContent = fill(text.loadingText, { handle });
 
   try {
     if (!await waitForTurn(() => number === lookupNumber)) return;
@@ -1052,7 +1050,6 @@ const lookup = async (handle, { force = false } = {}) => {
     const message = failureText(error, handle);
     if (state.savedAt !== null) {
       // What was saved is still worth seeing; say how old it is.
-      showFreshness(false);
       counter.textContent = `${message} ${fill(text.showingSavedText, { ago: ago(state.savedAt) })}`;
     } else {
       counter.textContent = message;

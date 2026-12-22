@@ -49,3 +49,25 @@ test("an export whose code cannot be downloaded says so, and works once it can b
   await page.settle();
   assert.equal(page.text("exportStatus"), "Copied 2 problems as a Markdown table.");
 });
+
+test("while a saved list is checked for changes the page says so, until the answer or the failure is in", async () => {
+  const saved = await openPage({ search: "?handle=tourist", answer: () => HISTORY });
+  let finish;
+  const page = await openPage({
+    search: "?handle=tourist", storage: saved.storage, cached: saved.cached, now: OPENED + 2 * HOUR,
+    answer: () => new Promise((resolve) => { finish = resolve; }),
+  });
+  assert.deepEqual(page.listed(), ["1522|C", "1520|A"]);
+  assert.equal(page.text("savedAgo"), "Checking Codeforces for changes...");
+  finish(HISTORY);
+  await page.settle();
+  assert.equal(page.text("savedAgo"), "Updated just now.");
+  await page.wait(2 * 60_000);
+  assert.equal(page.text("savedAgo"), "Updated 2 minutes ago.");
+  page.byId("refresh").click();
+  await page.settle();
+  assert.equal(page.text("savedAgo"), "Checking Codeforces for changes...");
+  finish(new TypeError("Failed to fetch"));
+  await page.settle();
+  assert.equal(page.text("savedAgo"), "Updated 2 minutes ago.");
+});
