@@ -475,6 +475,7 @@ const fillTagFilter = () => {
     const present = new Set(listRows().flatMap((row) => row.tags));
     chosenTags = chosenTags.filter((tag) => present.has(tag));
     if (!verdictCounts(listRows()).some(([short]) => short === chosenVerdict)) chosenVerdict = "";
+    syncUrl();
   }
   showTagChoice();
   showVerdictChoice();

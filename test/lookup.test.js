@@ -183,6 +183,8 @@ test("a tag and a verdict that no problem of the next handle has are dropped", a
   await page.wait(2000);
   assert.deepEqual(page.listed(), ["1522|C"]);
   assert.equal(page.text("chosenTags"), "");
+  await page.wait(300);
+  assert.equal(page.entries().at(-1), "?handle=Petr&sort=rating");
 });
 
 test("a friend's list that arrives while About is open does not put the counter over it", async () => {
