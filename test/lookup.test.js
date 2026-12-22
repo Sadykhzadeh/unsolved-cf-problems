@@ -127,3 +127,11 @@ test("a lookup is saved although the copies kept before it are damaged or stampe
   assert.equal(kept.length, 3);
   assert.ok(kept.includes("en:petr"), "the lookup just made is kept");
 });
+
+test("a saved list with a damaged time is looked up again instead of leaving the page empty", async () => {
+  const { storage } = await openPage({ search: "?handle=tourist", answer: () => HISTORY });
+  storage.set(LOOKUPS, storage.get(LOOKUPS).replace("1700000300", "\"yesterday\""));
+  const page = await openPage({ search: "?handle=tourist", answer: () => HISTORY, storage });
+  assert.deepEqual(page.listed(), ["1522|C", "1520|A"]);
+  assert.equal(page.calls.length, 1);
+});

@@ -511,7 +511,9 @@ export const unpackRows = (packed) => {
       if (item[i] !== null) row[field] = item[i];
     });
     const contest = Number.isFinite(row.contestId) || typeof row.problemsetName === "string";
-    if (!contest || typeof row.index !== "string" || typeof row.name !== "string") {
+    // A time that is not a number cannot be shown as a date.
+    if (!contest || typeof row.index !== "string" || typeof row.name !== "string"
+      || (row.lastTime !== undefined && !Number.isFinite(row.lastTime))) {
       return null;
     }
     row.tags = Array.isArray(row.tags) ? row.tags : [];
