@@ -5,12 +5,10 @@ import {
   countText,
   solvedFor,
   ageParts,
-  relativeAge,
   defaultDescending,
   describeFailure,
   emptyDigest,
   emptyKind,
-  failedTest,
   fillText as fill,
   fetchApi,
   LookupFailure,
@@ -29,19 +27,15 @@ import {
   parseHandle,
   pickOne,
   problemKey,
-  problemLink,
-  rankClass,
   rowKeyAction,
   readParams,
   reachesDigest,
   rememberHandle,
   rememberedView,
   sortRows,
-  submissionLink,
   tagCounts,
   unpackRows,
   verdictCounts,
-  verdictLabel,
   viewOf,
   writeParams,
 } from "./lib.js";
@@ -269,19 +263,10 @@ const anchor = (href, label) => {
   return link;
 };
 
-const cell = (content, title) => {
-  const td = document.createElement("td");
-  if (title) td.title = title;
-  if (content instanceof Node) td.append(content);
-  else td.textContent = content;
-  return td;
-};
-
-const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
-
-// Problems put out of sight have their own code, read the first time a list with
-// rows is shown. Until then nothing is hidden, and no row has its button yet.
+// Building the rows and putting problems out of sight have their own code, read the first
+// time a list with rows is shown. Until then nothing is hidden, and there are no rows.
 let hideView = null;
+let rowsView = null;
 // A module is read on first use and kept. One whose download failed is dropped, so the
 // next call downloads it again instead of failing until the page is reloaded.
 const once = (load) => {
@@ -294,92 +279,26 @@ const once = (load) => {
 const importHide = once(() => import("./hide.js"));
 const importTags = once(() => import("./tags.js"));
 const importStrip = once(() => import("./rating-strip.js"));
+const importRows = once(() => import("./rows.js"));
 // Asked for with the sentences when a handle will be looked up, not a round trip after.
 if (new URL(window.location.href).searchParams.get("handle") || recall("handle")) {
-  for (const load of [importHide, importTags, importStrip]) load().catch(() => {});
+  for (const load of [importHide, importTags, importStrip, importRows]) load().catch(() => {});
 }
 const NO_HIDDEN = new Set();
 const hiddenFor = (handle) => (hideView ? hideView.hiddenFor(handle) : NO_HIDDEN);
-const markHidden = (tr, problem, isHidden) => hideView.mark(tr, problem, isHidden);
-const loadHideView = once(() => importHide().then(({ createHide }) => {
+const loadHideView = once(() => Promise.all([importHide(), importRows()]).then(([{ createHide }, { createRows }]) => {
+  rowsView = createRows({
+    byId, text, fill, anchor, lang, relativeTime,
+    note: (problem) => (upsolve ? upsolve.note(problem.contestId, text.contestProgressTitle) : ""),
+    dress: (tr, problem) => {
+      const key = problemKey(problem);
+      hideView.mark(tr, problem, hiddenFor(state.handle).has(key));
+      tr.classList.toggle("picked", key === picked);
+      tr.classList.toggle("highlight", key === highlighted);
+    },
+  });
   hideView = createHide({ state, byId, text, fill, problemKey, remember, drawn: () => drawn, applyFilters });
-  return hideView;
 }));
-
-const buildRow = (problem, isHidden) => {
-  const href = problemLink(problem);
-  const row = document.createElement("tr");
-
-  // The id stays on one line on a phone; see the td rule in styles.css.
-  const id = cell(anchor(href, problemKey(problem)));
-  id.className = "problemId";
-  const note = upsolve ? upsolve.note(problem.contestId, text.contestProgressTitle) : "";
-  if (note) id.firstChild.title = note;
-  row.append(id);
-
-  const name = anchor(href, problem.name);
-  name.className = "problemName";
-  row.append(cell(name));
-
-  // Always built, and hidden by a class on the table body, so showing the
-  // tags does not build every row again.
-  const tags = cell(problem.tags.length ? problem.tags.join(", ") : "-");
-  tags.className = "tags";
-  row.append(tags);
-
-  const rating = cell(problem.rating === undefined ? "-" : String(problem.rating), text.ratingTD);
-  rating.className = rankClass(problem.rating);
-  row.append(rating);
-
-  // Shown only while the problemset has been read; see upsolveShown().
-  const solvedBy = cell(problem.solvedCount === undefined ? "-" : String(problem.solvedCount));
-  solvedBy.className = "solved";
-  row.append(solvedBy);
-  row.append(cell(String(problem.tries)));
-
-  // A problem never tried has no verdict and no attempt: the date says so in words.
-  if (problem.lastTime === undefined) {
-    row.append(cell(""));
-    const never = cell(text.neverTriedText);
-    never.className = "when";
-    row.append(never);
-  } else {
-    // "WA 37" for a wrong answer on test 37: how close the attempt came.
-    const [short, full] = verdictLabel(problem.verdict, text.notJudgedText);
-    const test = failedTest(problem);
-    row.append(test
-      ? cell(`${short} ${test.number}`, fill(test.pretest ? text.onPretestText : text.onTestText, {
-        verdict: full, test: test.number,
-      }))
-      : cell(short, full));
-
-    const when = anchor(submissionLink(problem), dateFormat.format(problem.lastTime * 1000));
-    const [value, unit] = relativeAge(Date.now() - problem.lastTime * 1000);
-    const age = relativeTime.format(value, unit);
-    when.title = `${age} (#${problem.submissionId})`;
-    const whenCell = cell(when, age);
-    whenCell.className = "when";
-    row.append(whenCell);
-  }
-
-  // Both glyphs are in the button, one of them hidden by CSS: changing the
-  // text would change the width of the column, and with it the layout of
-  // every row.
-  const hide = document.createElement("button");
-  hide.type = "button";
-  hide.className = "hide";
-  const keep = document.createElement("span");
-  keep.className = "glyph-keep";
-  keep.textContent = "×";
-  const back = document.createElement("span");
-  back.className = "glyph-back";
-  back.textContent = "↩";
-  hide.append(keep, back);
-  row.append(cell(hide));
-  markHidden(row, problem, isHidden);
-
-  return row;
-};
 
 // `newest` asks for that many of the latest submissions rather than all of
 // them: jiangly's 11000 come to 499 KB over the wire, the newest 300 to 11 KB.
@@ -430,7 +349,6 @@ const friend = { handle: "", savedAt: null, solvedBy: null, rows: null };
 // Each drawn <tr> with the row it shows, so filtering only flips `hidden`
 // instead of rebuilding the table.
 let drawn = [];
-let built = new WeakMap();
 // The key of the row last picked at random.
 let picked = null;
 
@@ -688,25 +606,10 @@ const render = () => {
   showTagColumn();
   byId("solvedTD").hidden = !upsolveShown();
   byId("table-list").classList.toggle("no-solved", !upsolveShown());
-  // Build into one fragment and insert once; names are set as text, never
-  // as markup.
-  const fragment = document.createDocumentFragment();
   const { key, descending } = state.sort;
-  // A re-sort moves the rows already built rather than building them again:
-  // 2500 rows took 64 ms to rebuild.
-  drawn = sortRows(listRows(), key, descending).map((problem) => {
-    let tr = built.get(problem);
-    if (!tr) {
-      tr = buildRow(problem, hiddenFor(state.handle).has(problemKey(problem)));
-      tr.classList.toggle("picked", problemKey(problem) === picked);
-      tr.classList.toggle("highlight", problemKey(problem) === highlighted);
-      built.set(problem, tr);
-    }
-    return [tr, problem];
-  });
-  for (const [tr] of drawn) fragment.append(tr);
-  byId("table-list").replaceChildren(fragment);
+  drawn = rowsView.draw(sortRows(listRows(), key, descending), state.handle);
   applyFilters();
+  rowsView.refocus();
 
   for (const button of document.querySelectorAll("button.sort")) {
     const th = button.closest("th");
@@ -746,7 +649,7 @@ byId("pick").addEventListener("click", () => {
   if (!problem) return;
   picked = problemKey(problem);
   for (const [tr, row] of drawn) tr.classList.toggle("picked", problemKey(row) === picked);
-  const link = built.get(problem).querySelector(".problemName");
+  const link = choices.find(([, row]) => row === problem)[0].querySelector(".problemName");
   link.focus({ preventScroll: true });
   link.scrollIntoView({ block: "center" });
 });
@@ -1086,17 +989,8 @@ const ensureUpsolve = () => {
 
 const upsolveShown = () => Boolean(upsolve?.shown());
 
-// The solved counts and the notes on the problem ids belong to one history: when
-// that changes, the rows are built again.
-let countsWere = null;
-
 const refreshList = () => {
   if (state.savedAt === null) return;
-  const shownKey = upsolve ? upsolve.shownFor() : null;
-  if (shownKey !== countsWere) {
-    built = new WeakMap();
-    countsWere = shownKey;
-  }
   fillTagFilter();
   showResults();
 };

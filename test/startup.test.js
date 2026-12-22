@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const script = readFileSync(new URL("../script.js", import.meta.url), "utf8");
 
-// The rows of a lookup are drawn once hide.js is in, and the weakest tags and the rating
+// The rows of a lookup are drawn once rows.js and hide.js are in, and the weakest tags and the rating
 // strip once tags.js and rating-strip.js are. Asked for only then, each cost a round trip
 // after the answer (or the saved copy) that the sentences, which load beside the page,
 // did not. Over an 80 ms link with a 300 ms API, median of 15 runs: the strip came 67 ms
@@ -15,9 +15,9 @@ test("a visit with a handle to look up asks for the code of the list, the tags a
   assert.ok(early, "script.js starts the reads when it runs, not inside a function");
   assert.match(early[1], /searchParams\.get\("handle"\)/, "the handle in the link counts");
   assert.match(early[1], /recall\("handle"\)/, "so does the remembered one");
-  assert.match(early[2], /importHide, importTags, importStrip/, "a visit with a handle starts all three downloads, and one with no handle none");
+  assert.match(early[2], /importHide, importTags, importStrip, importRows/, "a visit with a handle starts all four downloads, and one with no handle none");
   // The loaders ask the same kept download, so the early one is the one used, and only once.
-  for (const [file, name] of [["hide", "importHide"], ["tags", "importTags"], ["rating-strip", "importStrip"]]) {
+  for (const [file, name] of [["hide", "importHide"], ["tags", "importTags"], ["rating-strip", "importStrip"], ["rows", "importRows"]]) {
     assert.equal(script.split(`import("./${file}.js")`).length - 1, 1, `${file}.js is imported in one place`);
     assert.match(script, new RegExp(`const ${name} = once\\(\\(\\) => import\\("\\./${file}\\.js"\\)\\);`));
     assert.ok(script.split(`${name}()`).length - 1 >= 1, `${name} is called by its loader`);

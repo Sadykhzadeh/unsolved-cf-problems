@@ -216,5 +216,5 @@ export const createUpsolve = ({
     byId("upsolveStatus").textContent = "";
   };
 
-  return { ensure, off, extraRows, note, shown: countsShown, shownFor };
+  return { ensure, off, extraRows, note, shown: countsShown };
 };
