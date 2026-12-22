@@ -1,18 +1,11 @@
 // The upsolve view's rules: which problems count, what a contest's progress is, and the
 // saved copies of the problem list. Loaded with the view (see upsolve.js), not on a plain lookup.
-import { KEEP_HANDLES, fillText, hasParallel, problemKey, solvedCheck } from "./lib.js";
+import { fillText, hasParallel, problemKey, solvedCheck } from "./lib.js";
 
 // The key the rated contests of a handle are kept under, encoded as the history and
 // friend keys are, so that a handle cannot change the path it is kept at.
 export const RATED_PREFIX = "rating.v1/";
 export const ratedKey = (handle) => `${RATED_PREFIX}${encodeURIComponent(handle.toLowerCase())}`;
-
-// The keys of the kept rated contests to drop, so that the newest few remain. Each entry
-// is { key, savedAt }, as it was stamped when it was written.
-export const staleRatings = (entries) => [...entries]
-  .sort((a, b) => b.savedAt - a.savedAt)
-  .slice(KEEP_HANDLES)
-  .map((entry) => entry.key);
 
 // The ids of the contests a handle was rated in, from user.rating. Only rated
 // contests are listed there: a virtual run or an unrated round is not.
@@ -73,14 +66,19 @@ export const untriedRows = (problems, contestIds, check) => {
     }));
 };
 
+const isPackedProblem = (item) => Array.isArray(item) && item.length === 6 && Number.isInteger(item[0])
+  && typeof item[1] === "string" && typeof item[2] === "string" && Array.isArray(item[4]);
+
 // The problemset as it is kept between visits: one array per problem, with its
-// solved count from problemStatistics, which the call returns beside the list.
+// solved count from problemStatistics, which the call returns beside the list. A
+// problem with no contest, index or name cannot be listed and is left out, so that one
+// of them does not cost the rest.
 export const packProblemset = ({ problems, problemStatistics }) => {
   const solvedCount = new Map(problemStatistics.map((stat) => [`${stat.contestId}|${stat.index}`, stat.solvedCount]));
   return problems.map((problem) => [
     problem.contestId, problem.index, problem.name, problem.rating ?? null, problem.tags ?? [],
     solvedCount.get(`${problem.contestId}|${problem.index}`) ?? null,
-  ]);
+  ]).filter(isPackedProblem);
 };
 
 // Anything that does not look like a packed problem refuses the whole copy.
@@ -88,8 +86,7 @@ export const unpackProblemset = (packed) => {
   if (!Array.isArray(packed)) return null;
   const problems = [];
   for (const item of packed) {
-    if (!Array.isArray(item) || item.length !== 6 || !Number.isInteger(item[0])
-      || typeof item[1] !== "string" || typeof item[2] !== "string" || !Array.isArray(item[4])) return null;
+    if (!isPackedProblem(item)) return null;
     problems.push({
       contestId: item[0],
       index: item[1],

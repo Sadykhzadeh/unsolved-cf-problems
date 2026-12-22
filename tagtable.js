@@ -96,7 +96,13 @@ export const createTagTable = ({ byId, text, fill, state, chosen, addTag }) => {
       }
       table.append(tr);
     }
-    byId("byTagBody").replaceChildren(table);
+    // Drawing the table anew drops the focus to the page; it goes back to the same button.
+    const body = byId("byTagBody");
+    const { key: column, tag } = body.contains(document.activeElement) ? document.activeElement.dataset : {};
+    body.replaceChildren(table);
+    if (column || tag) {
+      [...body.querySelectorAll("button")].find(({ dataset }) => dataset.key === column && dataset.tag === tag)?.focus();
+    }
   };
 
   byId("byTagBody").addEventListener("click", (event) => {

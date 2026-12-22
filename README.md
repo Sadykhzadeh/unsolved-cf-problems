@@ -57,6 +57,7 @@ Every problem a Codeforces user has tried and not solved, in one table.
   its rating history, or when the handle has a submission in it as a contestant,
   a virtual participant or out of competition; practice submissions do not count,
   so an unrated round or a virtual run is covered, and a contest only practised is not.
+  A handle that solved everything it tried is offered them too.
   The counter line says how many of the listed problems were never tried.
   Hovering a problem id says how many problems of its contest are solved.
 - Shows the unsolved problems by rating as a strip of bars above the list: a
@@ -156,5 +157,9 @@ dependencies to install:
 ```sh
 npm test
 ```
+
+`test/page.js` runs the page itself there, `script.js` included, in a small stand-in for
+the browser, with a storage, a clock and a Codeforces that answer from the test. It lays
+nothing out, so how the page looks still needs a browser.
 
 ### Author - [Azer Sadykhzadeh](https://github.com/sadykhzadeh).

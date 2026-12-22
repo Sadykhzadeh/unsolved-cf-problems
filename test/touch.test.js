@@ -18,7 +18,7 @@ const touchBlock = () => {
 };
 
 test("on a touch screen the small buttons, links, fields and labels are at least 32px tall", () => {
-  const block = touchBlock();
+  const block = touchBlock().replace(/\/\*[\s\S]*?\*\//g, "");
   const rules = block.split("}").map((part) => part.split("{").slice(-2));
   for (const selector of ["#refresh", "#pick", "#copyMarkdown", "#downloadCsv", ".tag-chip", "summary", ".check", "#filters input", "#handle", "td a", ".sort", ".hide"]) {
     const rule = rules.find(([head, body]) => body && head.split(",").some((part) => part.trim() === selector));
@@ -42,6 +42,13 @@ test("the narrow-screen rule that lets a date wrap beats the one that keeps it o
   const moreSpecific = wrap[1] !== ".when";
   const later = css.indexOf(wrap[0]) > base.index;
   assert.ok(moreSpecific || later, "the wrapping rule is not overridden by the default one");
+});
+
+test("a panel's summary keeps the arrow that says it opens", () => {
+  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!selectors.split(",").some((selector) => selector.trim() === "summary")) continue;
+    assert.doesNotMatch(body, /display:/, "a summary that is not a list item has no arrow");
+  }
 });
 
 test("the mouse layout does not take the touch sizes", () => {

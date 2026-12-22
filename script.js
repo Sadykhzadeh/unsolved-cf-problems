@@ -1,16 +1,14 @@
 import {
-  KEEP_HANDLES,
   NEWEST_COUNT,
   advance,
   countText,
   solvedFor,
+  staleCopies,
   ageParts,
-  relativeAge,
   defaultDescending,
   describeFailure,
   emptyDigest,
   emptyKind,
-  failedTest,
   fillText as fill,
   fetchApi,
   LookupFailure,
@@ -29,19 +27,15 @@ import {
   parseHandle,
   pickOne,
   problemKey,
-  problemLink,
-  rankClass,
   rowKeyAction,
   readParams,
   reachesDigest,
   rememberHandle,
   rememberedView,
   sortRows,
-  submissionLink,
   tagCounts,
   unpackRows,
   verdictCounts,
-  verdictLabel,
   viewOf,
   writeParams,
 } from "./lib.js";
@@ -210,7 +204,7 @@ const currentParams = () => ({
   days: byId("withinDays").value,
   noGym: byId("noGym").checked,
   noSpecial: byId("noSpecial").checked,
-  friend: friend.handle,
+  friend: chosenFriend,
   inRound: byId("inRound").checked,
   showTags: byId("doNotShowTags").checked,
   upsolve: byId("upsolve").checked,
@@ -269,19 +263,10 @@ const anchor = (href, label) => {
   return link;
 };
 
-const cell = (content, title) => {
-  const td = document.createElement("td");
-  if (title) td.title = title;
-  if (content instanceof Node) td.append(content);
-  else td.textContent = content;
-  return td;
-};
-
-const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: "medium" });
-
-// Problems put out of sight have their own code, read the first time a list with
-// rows is shown. Until then nothing is hidden, and no row has its button yet.
+// Building the rows and putting problems out of sight have their own code, read the first
+// time a list with rows is shown. Until then nothing is hidden, and there are no rows.
 let hideView = null;
+let rowsView = null;
 // A module is read on first use and kept. One whose download failed is dropped, so the
 // next call downloads it again instead of failing until the page is reloaded.
 const once = (load) => {
@@ -294,92 +279,26 @@ const once = (load) => {
 const importHide = once(() => import("./hide.js"));
 const importTags = once(() => import("./tags.js"));
 const importStrip = once(() => import("./rating-strip.js"));
+const importRows = once(() => import("./rows.js"));
 // Asked for with the sentences when a handle will be looked up, not a round trip after.
 if (new URL(window.location.href).searchParams.get("handle") || recall("handle")) {
-  for (const load of [importHide, importTags, importStrip]) load().catch(() => {});
+  for (const load of [importHide, importTags, importStrip, importRows]) load().catch(() => {});
 }
 const NO_HIDDEN = new Set();
 const hiddenFor = (handle) => (hideView ? hideView.hiddenFor(handle) : NO_HIDDEN);
-const markHidden = (tr, problem, isHidden) => hideView.mark(tr, problem, isHidden);
-const loadHideView = once(() => importHide().then(({ createHide }) => {
+const loadHideView = once(() => Promise.all([importHide(), importRows()]).then(([{ createHide }, { createRows }]) => {
+  rowsView = createRows({
+    byId, text, fill, anchor, lang, relativeTime,
+    note: (problem) => (upsolve ? upsolve.note(problem.contestId, text.contestProgressTitle) : ""),
+    dress: (tr, problem) => {
+      const key = problemKey(problem);
+      hideView.mark(tr, problem, hiddenFor(state.handle).has(key));
+      tr.classList.toggle("picked", key === picked);
+      tr.classList.toggle("highlight", key === highlighted);
+    },
+  });
   hideView = createHide({ state, byId, text, fill, problemKey, remember, drawn: () => drawn, applyFilters });
-  return hideView;
 }));
-
-const buildRow = (problem, isHidden) => {
-  const href = problemLink(problem);
-  const row = document.createElement("tr");
-
-  // The id stays on one line on a phone; see the td rule in styles.css.
-  const id = cell(anchor(href, problemKey(problem)));
-  id.className = "problemId";
-  const note = upsolve ? upsolve.note(problem.contestId, text.contestProgressTitle) : "";
-  if (note) id.firstChild.title = note;
-  row.append(id);
-
-  const name = anchor(href, problem.name);
-  name.className = "problemName";
-  row.append(cell(name));
-
-  // Always built, and hidden by a class on the table body, so showing the
-  // tags does not build every row again.
-  const tags = cell(problem.tags.length ? problem.tags.join(", ") : "-");
-  tags.className = "tags";
-  row.append(tags);
-
-  const rating = cell(problem.rating === undefined ? "-" : String(problem.rating), text.ratingTD);
-  rating.className = rankClass(problem.rating);
-  row.append(rating);
-
-  // Shown only while the problemset has been read; see upsolveShown().
-  const solvedBy = cell(problem.solvedCount === undefined ? "-" : String(problem.solvedCount));
-  solvedBy.className = "solved";
-  row.append(solvedBy);
-  row.append(cell(String(problem.tries)));
-
-  // A problem never tried has no verdict and no attempt: the date says so in words.
-  if (problem.lastTime === undefined) {
-    row.append(cell(""));
-    const never = cell(text.neverTriedText);
-    never.className = "when";
-    row.append(never);
-  } else {
-    // "WA 37" for a wrong answer on test 37: how close the attempt came.
-    const [short, full] = verdictLabel(problem.verdict, text.notJudgedText);
-    const test = failedTest(problem);
-    row.append(test
-      ? cell(`${short} ${test.number}`, fill(test.pretest ? text.onPretestText : text.onTestText, {
-        verdict: full, test: test.number,
-      }))
-      : cell(short, full));
-
-    const when = anchor(submissionLink(problem), dateFormat.format(problem.lastTime * 1000));
-    const [value, unit] = relativeAge(Date.now() - problem.lastTime * 1000);
-    const age = relativeTime.format(value, unit);
-    when.title = `${age} (#${problem.submissionId})`;
-    const whenCell = cell(when, age);
-    whenCell.className = "when";
-    row.append(whenCell);
-  }
-
-  // Both glyphs are in the button, one of them hidden by CSS: changing the
-  // text would change the width of the column, and with it the layout of
-  // every row.
-  const hide = document.createElement("button");
-  hide.type = "button";
-  hide.className = "hide";
-  const keep = document.createElement("span");
-  keep.className = "glyph-keep";
-  keep.textContent = "×";
-  const back = document.createElement("span");
-  back.className = "glyph-back";
-  back.textContent = "↩";
-  hide.append(keep, back);
-  row.append(cell(hide));
-  markHidden(row, problem, isHidden);
-
-  return row;
-};
 
 // `newest` asks for that many of the latest submissions rather than all of
 // them: jiangly's 11000 come to 499 KB over the wire, the newest 300 to 11 KB.
@@ -409,6 +328,12 @@ const failureText = (error, handle) => {
   return fill(text[`${kind}Text`], { handle, detail });
 };
 
+// Says on the line `id` that a view's code could not be read.
+const notRead = (id) => (error) => {
+  console.error(error);
+  byId(id).textContent = failureText(error);
+};
+
 // The last lookup, kept so that showing tags or filtering redraws from memory
 // instead of asking Codeforces for every submission again.
 // `rows` are the problems attempted and unsolved; `extra` the problems never tried
@@ -430,7 +355,6 @@ const friend = { handle: "", savedAt: null, solvedBy: null, rows: null };
 // Each drawn <tr> with the row it shows, so filtering only flips `hidden`
 // instead of rebuilding the table.
 let drawn = [];
-let built = new WeakMap();
 // The key of the row last picked at random.
 let picked = null;
 
@@ -488,47 +412,28 @@ const applyFilters = () => {
   byId("downloadCsv").disabled = shown === 0;
   byId("exportStatus").textContent = "";
   if (friendView) friendView.mark();
-  if (friendView && byId("friendMark").checked && listRows().length) showCounter();
+  if (friendView && byId("friendMark").checked && listRows().length && !aboutOpen()) showCounter();
   markRatingBands();
   showCompare();
 };
 
-// The rows on screen, in the order they show, for the export.
-const visibleRows = () => drawn.filter(([tr]) => !tr.hidden).map(([, row]) => row);
-
-byId("copyMarkdown").addEventListener("click", async () => {
-  const rows = visibleRows();
-  try {
-    const { markdownTable } = await import("./lib-export.js");
-    await navigator.clipboard.writeText(markdownTable(rows));
-    byId("exportStatus").textContent = fill(text.copiedText, { count: rows.length });
-  } catch {
-    // Clipboard access is refused outside a secure page, or by the browser.
-    byId("exportStatus").textContent = text.copyFailedText;
-  }
-});
-
-// The CSV starts with a byte order mark, so a spreadsheet reads the names as UTF-8.
-byId("downloadCsv").addEventListener("click", async () => {
-  try {
-    const { csvTable } = await import("./lib-export.js");
-    const blob = new Blob(["﻿", csvTable(visibleRows())], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `unsolved-${state.handle.replace(/[^\w-]/g, "_") || "problems"}.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch {
-    // The export module is read on first use; if that read fails, the page says so.
-    byId("exportStatus").textContent = text.downloadFailedText;
-  }
-});
+// The export buttons share their code, read the first time either is pressed. If that
+// read fails, the page says so.
+const loadExport = once(() => import("./export.js").then(({ createExport }) => createExport({ byId, text, fill, state })));
+for (const [id, failed] of [["copyMarkdown", "copyFailedText"], ["downloadCsv", "downloadFailedText"]]) {
+  byId(id).addEventListener("click", () => {
+    const rows = drawn.filter(([tr]) => !tr.hidden).map(([, row]) => row);
+    loadExport().then((view) => view[id](rows)).catch(() => {
+      byId("exportStatus").textContent = text[failed];
+    });
+  });
+}
 
 // The tags the list is narrowed to, and whether a problem needs all of them
 // or any. The list offers the tags that occur among the rows, with counts, and
 // not the ones already chosen. Tags named by the link wait in chosenTags until
-// the rows are in and show which of them occur.
+// the rows are in and show which of them occur: those of a fresh lookup, and the
+// never-tried ones too when the link asks for them.
 let chosenTags = [];
 let tagAny = false;
 // The verdict of the last attempt the list is narrowed to, by its short label ("" for any).
@@ -564,12 +469,15 @@ const showTagChoice = () => {
 };
 
 const fillTagFilter = () => {
-  state.extra = upsolve ? upsolve.extraRows() : [];
-  const present = new Set(listRows().flatMap((row) => row.tags));
-  chosenTags = chosenTags.filter((tag) => present.has(tag));
+  const extra = upsolve ? upsolve.extraRows() : byId("upsolve").checked ? null : [];
+  state.extra = extra ?? [];
+  if (extra && isFresh(state.savedAt, Date.now(), FRESH_FOR, CLOCK_SLACK)) {
+    const present = new Set(listRows().flatMap((row) => row.tags));
+    chosenTags = chosenTags.filter((tag) => present.has(tag));
+    if (!verdictCounts(listRows()).some(([short]) => short === chosenVerdict)) chosenVerdict = "";
+    syncUrl();
+  }
   showTagChoice();
-  const verdicts = new Set(verdictCounts(listRows()).map(([short]) => short));
-  if (!verdicts.has(chosenVerdict)) chosenVerdict = "";
   showVerdictChoice();
 };
 
@@ -688,25 +596,10 @@ const render = () => {
   showTagColumn();
   byId("solvedTD").hidden = !upsolveShown();
   byId("table-list").classList.toggle("no-solved", !upsolveShown());
-  // Build into one fragment and insert once; names are set as text, never
-  // as markup.
-  const fragment = document.createDocumentFragment();
   const { key, descending } = state.sort;
-  // A re-sort moves the rows already built rather than building them again:
-  // 2500 rows took 64 ms to rebuild.
-  drawn = sortRows(listRows(), key, descending).map((problem) => {
-    let tr = built.get(problem);
-    if (!tr) {
-      tr = buildRow(problem, hiddenFor(state.handle).has(problemKey(problem)));
-      tr.classList.toggle("picked", problemKey(problem) === picked);
-      tr.classList.toggle("highlight", problemKey(problem) === highlighted);
-      built.set(problem, tr);
-    }
-    return [tr, problem];
-  });
-  for (const [tr] of drawn) fragment.append(tr);
-  byId("table-list").replaceChildren(fragment);
+  drawn = rowsView.draw(sortRows(listRows(), key, descending), state.handle);
   applyFilters();
+  rowsView.refocus();
 
   for (const button of document.querySelectorAll("button.sort")) {
     const th = button.closest("th");
@@ -746,7 +639,7 @@ byId("pick").addEventListener("click", () => {
   if (!problem) return;
   picked = problemKey(problem);
   for (const [tr, row] of drawn) tr.classList.toggle("picked", problemKey(row) === picked);
-  const link = built.get(problem).querySelector(".problemName");
+  const link = choices.find(([, row]) => row === problem)[0].querySelector(".problemName");
   link.focus({ preventScroll: true });
   link.scrollIntoView({ block: "center" });
 });
@@ -864,9 +757,8 @@ const save = (handle, rows, submissions, savedAt, solvedTags, solved) => {
   const store = readStore();
   const id = savedId(handle);
   store.entries[id] = { handle, savedAt, rows: packRows(rows), submissions, solvedTags, solved };
-  const newestFirst = Object.keys(store.entries)
-    .sort((a, b) => store.entries[b].savedAt - store.entries[a].savedAt);
-  for (const old of newestFirst.slice(KEEP_HANDLES)) delete store.entries[old];
+  const copies = Object.entries(store.entries).map(([key, entry]) => ({ key, savedAt: entry?.savedAt }));
+  for (const old of staleCopies(copies)) delete store.entries[old];
   // Over quota: keep just this lookup, and failing that, nothing.
   if (!writeStore(store)) writeStore({ version: SAVED_VERSION, entries: { [id]: store.entries[id] } });
 };
@@ -887,51 +779,53 @@ const ago = (savedAt) => {
 // The About panel takes the place of the results, the line saying how old
 // they are included.
 const aboutOpen = () => byId("table-list").dataset.showing === "about";
+const closeAbout = () => {
+  delete byId("table-list").dataset.showing;
+  byId("about").setAttribute("aria-expanded", "false");
+};
 
-const showFreshness = (refreshing) => {
+const showFreshness = () => {
   const line = byId("freshness");
   line.hidden = !state.savedAt || aboutOpen();
   if (line.hidden) return;
-  byId("savedAgo").textContent = refreshing
+  byId("savedAgo").textContent = loadingHandle
     ? text.refreshingText
     : fill(text.updatedText, { ago: ago(state.savedAt) });
 };
 
 // Keeps "updated 3 minutes ago" true while the page stays open.
-setInterval(() => {
-  if (!byId("freshness").hidden && !loadingHandle) showFreshness(false);
-}, 30 * 1000);
+setInterval(showFreshness, 30 * 1000);
 
 // Results that arrive while About is open wait until it is closed.
 const showResults = () => {
   if (aboutOpen()) return;
   // Rows are drawn once the problems put out of sight are known.
   if (!hideView && listRows().length) {
-    loadHideView().then(() => showResults(), (error) => {
-      console.error(error);
-      byId("counter").textContent = failureText(error, state.handle);
-    });
+    loadHideView().then(() => showResults(), notRead("counter"));
     return;
   }
   const counter = byId("counter");
-  showFreshness(false);
+  showFreshness();
   byId("solvedSince").hidden = byId("solvedSince").dataset.handle !== state.handle || aboutOpen();
   showWeakTags();
   showTagTable();
   showCompare();
   showRatingStrip();
-  if (!listRows().length) {
+  // A handle that solved everything it tried has nothing to filter, but may still
+  // want the problems it never tried.
+  const nothingListed = !listRows().length;
+  byId("filters").hidden = nothingListed && !state.submissions;
+  byId("filters").classList.toggle("only-upsolve", nothingListed);
+  if (nothingListed) {
     byId("table-main").hidden = true;
-    byId("filters").hidden = true;
     byId("table-list").replaceChildren();
     byId("tableCaption").textContent = "";
     drawn = [];
-    counter.textContent = !state.handle ? ""
-      : emptyKind(state.submissions) === "noSubmissions" ? text.noSubmissionsText : text.congratsText;
+    // With nothing looked up, the line is left to say what became of the lookup.
+    if (state.handle) counter.textContent = emptyKind(state.submissions) === "noSubmissions" ? text.noSubmissionsText : text.congratsText;
     return;
   }
   byId("table-main").hidden = false;
-  byId("filters").hidden = false;
   showCounter();
   byId("tableCaption").textContent = fill(text.captionText, { handle: state.handle });
   render();
@@ -960,7 +854,7 @@ const clearResults = () => {
   byId("byTag").hidden = true;
   byId("compare").hidden = true;
   byId("table-list").replaceChildren();
-  delete byId("table-list").dataset.showing;
+  closeAbout();
 };
 
 // A response that arrives after a newer lookup started is dropped.
@@ -976,20 +870,22 @@ let loadingHandle = "";
 const setLoading = (handle) => {
   loadingHandle = handle.toLowerCase();
   byId("refresh").setAttribute("aria-disabled", String(handle !== ""));
+  showFreshness();
 };
 
 // Codeforces asks for no more than one API call every two seconds, and
 // answers "Call limit exceeded" past that. A call waits for its turn, and is
-// not made at all if nothing wants it by then.
+// not made at all if nothing wants it by then. The wait is measured on a clock that
+// setting the time does not move, or a step back would hold every call for as long.
 const API_GAP = 2000;
 let lastCallAt = -Infinity;
 
 const waitForTurn = async (wanted) => {
-  while (Date.now() < lastCallAt + API_GAP) {
-    await new Promise((resolve) => setTimeout(resolve, lastCallAt + API_GAP - Date.now()));
+  while (performance.now() < lastCallAt + API_GAP) {
+    await new Promise((resolve) => setTimeout(resolve, lastCallAt + API_GAP - performance.now()));
   }
   if (!wanted()) return false;
-  lastCallAt = Date.now();
+  lastCallAt = performance.now();
   return true;
 };
 
@@ -1033,10 +929,9 @@ const saveHistory = async (handle, digest) => {
     }));
     const kept = [];
     for (const request of await cache.keys()) {
-      kept.push({ request, at: Number((await cache.match(request))?.headers.get("X-Saved-At")) || 0 });
+      kept.push({ key: request, savedAt: Number((await cache.match(request))?.headers.get("X-Saved-At")) });
     }
-    kept.sort((a, b) => b.at - a.at);
-    for (const { request } of kept.slice(KEEP_HANDLES)) await cache.delete(request);
+    for (const old of staleCopies(kept)) await cache.delete(old);
   } catch {
     // Not kept; the next refresh reads everything again.
   }
@@ -1081,22 +976,13 @@ const loadUpsolve = once(() => import("./upsolve.js").then(({ createUpsolve }) =
 
 const ensureUpsolve = () => {
   if (!upsolve && !byId("upsolve").checked && state.sort.key !== "solved") return;
-  loadUpsolve().then((view) => view.ensure());
+  loadUpsolve().then((view) => view.ensure(), notRead("upsolveStatus"));
 };
 
 const upsolveShown = () => Boolean(upsolve?.shown());
 
-// The solved counts and the notes on the problem ids belong to one history: when
-// that changes, the rows are built again.
-let countsWere = null;
-
 const refreshList = () => {
   if (state.savedAt === null) return;
-  const shownKey = upsolve ? upsolve.shownFor() : null;
-  if (shownKey !== countsWere) {
-    built = new WeakMap();
-    countsWere = shownKey;
-  }
   fillTagFilter();
   showResults();
 };
@@ -1106,6 +992,7 @@ byId("upsolve").addEventListener("change", () => {
     ensureUpsolve();
   } else {
     upsolve?.off();
+    byId("upsolveStatus").textContent = "";
     refreshList();
   }
   syncUrl();
@@ -1115,9 +1002,13 @@ const lookup = async (handle, { force = false } = {}) => {
   const number = ++lookupNumber;
   setLoading("");
   const counter = byId("counter");
-  delete byId("table-list").dataset.showing;
   const sameHandle = state.savedAt !== null && state.handle.toLowerCase() === handle.toLowerCase();
 
+  // A lookup closes About: the list comes back, the same one or the next.
+  if (sameHandle && aboutOpen()) {
+    closeAbout();
+    showResults();
+  }
   if (!sameHandle) {
     clearResults();
     if (handle === "") {
@@ -1139,8 +1030,7 @@ const lookup = async (handle, { force = false } = {}) => {
   if (!force && state.savedAt !== null && isFresh(state.savedAt, Date.now(), FRESH_FOR, CLOCK_SLACK)) return;
 
   setLoading(handle);
-  if (state.savedAt !== null) showFreshness(true);
-  else counter.textContent = fill(text.loadingText, { handle });
+  if (state.savedAt === null) counter.textContent = fill(text.loadingText, { handle });
 
   try {
     if (!await waitForTurn(() => number === lookupNumber)) return;
@@ -1178,7 +1068,6 @@ const lookup = async (handle, { force = false } = {}) => {
     const message = failureText(error, handle);
     if (state.savedAt !== null) {
       // What was saved is still worth seeing; say how old it is.
-      showFreshness(false);
       counter.textContent = `${message} ${fill(text.showingSavedText, { ago: ago(state.savedAt) })}`;
     } else {
       counter.textContent = message;
@@ -1234,6 +1123,7 @@ window.addEventListener("popstate", () => {
 // A friend's code is read the first time a friend is chosen, from the field or a
 // link. With no friend there is nothing to read, and nothing to do.
 let friendView = null;
+let chosenFriend = "";
 const loadFriendView = once(() => import("./friend.js").then(({ createFriend }) => {
   friendView = createFriend({
     friend, byId, text, fill, failureText, waitForTurn, lang, FRESH_FOR, CLOCK_SLACK,
@@ -1244,12 +1134,13 @@ const loadFriendView = once(() => import("./friend.js").then(({ createFriend }) 
 
 const loadFriend = (handle) => {
   if (!handle && !friendView) return;
-  loadFriendView().then((view) => view.load(handle));
+  loadFriendView().then((view) => view.load(handle), notRead("friendStatus"));
 };
 
 const chooseFriend = () => {
   const handle = parseHandle(byId("friend").value);
   byId("friend").value = handle;
+  chosenFriend = handle;
   loadFriend(handle);
 };
 
@@ -1265,7 +1156,7 @@ byId("friendMark").addEventListener("change", () => {
 // The About panel has its own code, read the first time it is opened.
 let aboutView = null;
 const loadAbout = once(() => import("./about.js").then(({ createAbout }) => {
-  aboutView = createAbout({ byId, text, lang, anchor, aboutOpen, showResults });
+  aboutView = createAbout({ byId, text, lang, anchor, aboutOpen, closeAbout, showResults });
   return aboutView;
 }));
 byId("about").addEventListener("click", () => {
