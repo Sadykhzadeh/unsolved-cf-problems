@@ -106,3 +106,24 @@ test("searching for the same handle with About open brings the list back, also w
   assert.match(page.text("counter"), /Showing what was saved/);
   assert.equal(page.byId("filters").hidden, false);
 });
+
+const LOOKUPS = "unsolved-cf-problems:lookups";
+
+test("a lookup is saved although the copies kept before it are damaged or stamped ahead of the clock", async () => {
+  const seed = await openPage({ search: "?handle=tourist", answer: () => HISTORY });
+  const store = JSON.parse(seed.storage.get(LOOKUPS));
+  const [copy] = Object.values(store.entries);
+  store.entries = {
+    "en:broken": null,
+    "en:a": { ...copy, savedAt: OPENED + 1000 * HOUR },
+    "en:b": { ...copy, savedAt: OPENED + 2000 * HOUR },
+    "en:c": { ...copy, savedAt: OPENED + 3000 * HOUR },
+  };
+  const page = await openPage({
+    search: "?handle=Petr", answer: () => HISTORY, storage: new Map([[LOOKUPS, JSON.stringify(store)]]),
+  });
+  assert.equal(page.text("counter"), "😱 Count of problems: 2");
+  const kept = Object.keys(JSON.parse(page.storage.get(LOOKUPS)).entries);
+  assert.equal(kept.length, 3);
+  assert.ok(kept.includes("en:petr"), "the lookup just made is kept");
+});

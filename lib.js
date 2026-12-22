@@ -899,6 +899,14 @@ export const isFresh = (savedAt, now, maxAge, slack) => now - savedAt < maxAge &
 
 export const CLOCK_SLACK_SECONDS = 60;
 
+// The keys of the saved copies to drop, so that the newest few remain. Each copy is
+// { key, savedAt } in milliseconds. One with no stamp, or stamped ahead of the clock, goes
+// first: it would otherwise outlast every copy saved since.
+export const staleCopies = (copies, now = Date.now()) => {
+  const at = ({ savedAt }) => (savedAt <= now + CLOCK_SLACK_SECONDS * 1000 ? savedAt : 0);
+  return [...copies].sort((a, b) => at(b) - at(a)).slice(KEEP_HANDLES).map(({ key }) => key);
+};
+
 export const isUsableDigest = (digest, now) => Boolean(digest)
   && isFresh(digest.builtAt, now, REBUILD_AFTER_SECONDS, CLOCK_SLACK_SECONDS);
 

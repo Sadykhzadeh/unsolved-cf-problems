@@ -1,9 +1,9 @@
 import {
-  KEEP_HANDLES,
   NEWEST_COUNT,
   advance,
   countText,
   solvedFor,
+  staleCopies,
   ageParts,
   defaultDescending,
   describeFailure,
@@ -747,9 +747,8 @@ const save = (handle, rows, submissions, savedAt, solvedTags, solved) => {
   const store = readStore();
   const id = savedId(handle);
   store.entries[id] = { handle, savedAt, rows: packRows(rows), submissions, solvedTags, solved };
-  const newestFirst = Object.keys(store.entries)
-    .sort((a, b) => store.entries[b].savedAt - store.entries[a].savedAt);
-  for (const old of newestFirst.slice(KEEP_HANDLES)) delete store.entries[old];
+  const copies = Object.entries(store.entries).map(([key, entry]) => ({ key, savedAt: entry?.savedAt }));
+  for (const old of staleCopies(copies)) delete store.entries[old];
   // Over quota: keep just this lookup, and failing that, nothing.
   if (!writeStore(store)) writeStore({ version: SAVED_VERSION, entries: { [id]: store.entries[id] } });
 };
@@ -915,10 +914,9 @@ const saveHistory = async (handle, digest) => {
     }));
     const kept = [];
     for (const request of await cache.keys()) {
-      kept.push({ request, at: Number((await cache.match(request))?.headers.get("X-Saved-At")) || 0 });
+      kept.push({ key: request, savedAt: Number((await cache.match(request))?.headers.get("X-Saved-At")) });
     }
-    kept.sort((a, b) => b.at - a.at);
-    for (const { request } of kept.slice(KEEP_HANDLES)) await cache.delete(request);
+    for (const old of staleCopies(kept)) await cache.delete(old);
   } catch {
     // Not kept; the next refresh reads everything again.
   }
