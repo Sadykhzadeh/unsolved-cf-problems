@@ -57,6 +57,9 @@ Every problem a Codeforces user has tried and not solved, in one table.
   its rating history, or when the handle has a submission in it as a contestant,
   a virtual participant or out of competition; practice submissions do not count,
   so an unrated round or a virtual run is covered, and a contest only practised is not.
+  Codeforces lists a problem shared by two rounds under one of them only, as a rule Div. 1,
+  so the problems a Div. 2 round shares are read from the round itself: one call for each
+  such round the first time, newest first, while the list already shows the rest.
   A handle that solved everything it tried is offered them too.
   The counter line says how many of the listed problems were never tried.
   Hovering a problem id says how many problems of its contest are solved, where all of
@@ -135,7 +138,8 @@ the whole history is read again when nothing is kept, when the newest 300 do
 not reach back to the part that was, and every three days. The problem list
 of the upsolve view is kept there as well, one per language for six hours, and
 so are the contests each of the latest three handles was rated in, for ten
-minutes. Calls to the API are spaced two seconds apart, as Codeforces asks. A call
+minutes. The problems of a round that is in that list only in part are taken from
+its newest thousand submissions (about 30 KB) and kept for good. Calls to the API are spaced two seconds apart, as Codeforces asks. A call
 refused for the rate limit, or by a busy gateway, is made once more after the next
 two seconds.
 

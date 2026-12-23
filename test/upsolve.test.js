@@ -34,6 +34,7 @@ const viewFor = ({ createUpsolve }, state, elements) => createUpsolve({
   byId: (id) => (elements[id] ??= { checked: true, textContent: "" }),
   text: {
     upsolveLoadingText: "Loading {handle}",
+    upsolveSharedText: "Contests left: {count}",
     upsolveNoContestText: "{handle} has not taken part in a contest yet, so there is nothing to add.",
   },
   fill: fillText,

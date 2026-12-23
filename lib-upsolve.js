@@ -171,3 +171,35 @@ export const attachSolvedCounts = (rows, problems) => {
   for (const row of rows) row.solvedCount = (listed.get(problemKey(row)) ?? copyOf(row))?.solvedCount;
   return rows;
 };
+
+// The contests the problemset lists in part, newest first: the ones whose other problems
+// have to be read from the contest itself. The gym is not in the problemset at all.
+export const contestsInPart = (problems, contestIds) => {
+  const indices = new Map([...contestIds].filter((contestId) => hasParallel({ contestId })).map((contestId) => [contestId, []]));
+  for (const { contestId, index } of problems) indices.get(contestId)?.push(index);
+  return [...indices].filter(([, listed]) => isListedInPart(listed)).map(([contestId]) => contestId).sort((a, b) => b - a);
+};
+
+// The problems of a contest as they are kept between visits, from the submissions made in it.
+export const packContest = (submissions, contestId) => {
+  const problems = new Map();
+  for (const { problem } of submissions) {
+    if (problem?.contestId === contestId) {
+      problems.set(problem.index, [contestId, problem.index, problem.name, problem.rating ?? null, problem.tags ?? [], null]);
+    }
+  }
+  return [...problems.values()].filter(isPackedProblem);
+};
+
+// The problemset with the problems it lacks of the contests read, each with the rating, tags
+// and solved count of the copy that is listed: a contest is read once, often before its
+// problems are rated.
+export const withContests = (problems, contests) => {
+  const listed = new Set(problems.map(problemKey));
+  const missing = unpackProblemset(Object.values(contests).flat()).filter((problem) => !listed.has(problemKey(problem)));
+  const copyOf = listedCopies(problems, missing);
+  return problems.concat(missing.map((problem) => {
+    const { rating, tags, solvedCount } = copyOf(problem) ?? problem;
+    return { ...problem, rating, tags, solvedCount };
+  }));
+};
