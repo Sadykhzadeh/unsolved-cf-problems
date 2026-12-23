@@ -598,7 +598,7 @@ export const hasParallel = (problem) => problem.contestId !== undefined && !isGy
 // other days (VK Cup 2015 Finals 562 and 566, ABBYY Cup 3.0 Finals 324 and
 // 331). Of all the problems Codeforces lists, the closest two contests
 // holding different problems of one name and rating are nine apart.
-const PARALLEL_GAP = 7;
+export const PARALLEL_GAP = 7;
 
 // Whether `copy`, a {contestId, rating, start} seen elsewhere under the same
 // name, is the same problem as `problem`, which started at `start`.

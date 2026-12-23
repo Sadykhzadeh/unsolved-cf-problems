@@ -1,6 +1,6 @@
 // The upsolve view's rules: which problems count, what a contest's progress is, and the
 // saved copies of the problem list. Loaded with the view (see upsolve.js), not on a plain lookup.
-import { fillText, hasParallel, problemKey, solvedCheck } from "./lib.js";
+import { PARALLEL_GAP, fillText, hasParallel, problemKey, solvedCheck } from "./lib.js";
 
 // The key the rated contests of a handle are kept under, encoded as the history and
 // friend keys are, so that a handle cannot change the path it is kept at.
@@ -136,10 +136,24 @@ export const shareInFlight = (load) => {
   };
 };
 
-// Sets each row's solved count from the problemset, for the rows that are listed.
-// A problem the problemset does not know keeps no count.
+// Finds the copy of a problem that the problemset does list. Codeforces lists a problem
+// shared by two rounds once, as a rule under Div. 1, so a problem met in the Div. 2 round is
+// not there under its own contest. A copy has the same name and rating in a contest numbered
+// close by, as in solvedCheck(); a problem with no rating yet takes the rating of its copy.
+const listedCopies = (problems, wanted) => {
+  const byName = new Map(wanted.map(({ name }) => [name, []]));
+  for (const problem of problems) byName.get(problem.name)?.push(problem);
+  return ({ contestId, name, rating }) => {
+    const near = byName.get(name).filter((copy) => Math.abs(copy.contestId - contestId) <= PARALLEL_GAP);
+    return near.find((copy) => copy.rating === rating) ?? (rating === undefined ? near[0] : undefined);
+  };
+};
+
+// Sets each row's solved count from the problemset, for the rows that are listed, under
+// their own contest or as a copy. A problem the problemset does not know keeps no count.
 export const attachSolvedCounts = (rows, problems) => {
-  const counts = new Map(problems.map((problem) => [problemKey(problem), problem.solvedCount]));
-  for (const row of rows) row.solvedCount = counts.get(problemKey(row));
+  const listed = new Map(problems.map((problem) => [problemKey(problem), problem]));
+  const copyOf = listedCopies(problems, rows.filter((row) => !listed.has(problemKey(row))));
+  for (const row of rows) row.solvedCount = (listed.get(problemKey(row)) ?? copyOf(row))?.solvedCount;
   return rows;
 };

@@ -1577,11 +1577,25 @@ test("a problem nobody has solved sorts above one the problemset does not count"
 });
 
 test("the problemset's solved counts reach the rows it lists, and a row it does not know keeps none", () => {
-  const problems = [{ contestId: 2, index: "B", solvedCount: 42 }, { contestId: 3, index: "A", solvedCount: 7 }];
-  const rows = [{ contestId: 2, index: "B" }, { contestId: 9, index: "Z" }];
+  const problems = [{ contestId: 2, index: "B", name: "b", solvedCount: 42 }, { contestId: 3, index: "A", name: "a", solvedCount: 7 }];
+  const rows = [{ contestId: 2, index: "B", name: "b" }, { contestId: 9, index: "Z", name: "z" }];
   const counted = attachSolvedCounts(rows, problems);
   assert.equal(counted[0].solvedCount, 42);
   assert.equal(counted[1].solvedCount, undefined);
+});
+
+test("a problem tried in the Div. 2 round takes the solved count of the Div. 1 copy the problemset lists", () => {
+  const problems = [
+    { contestId: 2279, index: "A", name: "Reverse and Double", rating: 1400, solvedCount: 5100 },
+    { contestId: 2281, index: "B", name: "Reverse and Double", rating: 2600, solvedCount: 12 },
+    { contestId: 1200, index: "C", name: "Balanced Subsets", rating: 1700, solvedCount: 900 },
+  ];
+  const count = (row) => attachSolvedCounts([row], problems)[0].solvedCount;
+  assert.equal(count({ contestId: 2280, index: "C", name: "Reverse and Double", rating: 1400 }), 5100);
+  assert.equal(count({ contestId: 2280, index: "C", name: "Reverse and Double" }), 5100, "not rated yet when it was tried");
+  assert.equal(count({ contestId: 2280, index: "C", name: "Reverse and Double", rating: 1900 }), undefined, "another problem of that name");
+  assert.equal(count({ contestId: 2280, index: "D", name: "Balanced Subsets", rating: 1700 }), undefined, "a round far away");
+  assert.equal(count({ contestId: 102280, index: "D", name: "Balanced Subsets", rating: 1700 }), undefined, "the gym has no copies");
 });
 
 test("the age of an attempt is given in its largest whole unit, and never a negative one", () => {
