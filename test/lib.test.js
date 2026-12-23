@@ -441,7 +441,7 @@ test("a submission still inside the settling window is read again on the next re
   // Once it is older than the window it is part of the digest.
   const third = advance(second.digest, [failed], NOW + SETTLE_SECONDS + 2 * hour);
   assert.equal(third.digest.count, 1);
-  assert.equal(third.digest.cutoff, NOW + 2 * hour);
+  assert.equal(third.digest.cutoff, failed.creationTimeSeconds);
 });
 
 test("a submission exactly at the settling cutoff is counted once, however often the digest advances", () => {

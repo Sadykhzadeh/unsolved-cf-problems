@@ -921,11 +921,13 @@ export const reachesDigest = (digest, newest, asked) => newest.length < asked
 // Adds `submissions`, newest first, to a digest as of `now` (seconds). Those
 // the digest already holds are skipped, those old enough to have settled go
 // into the new digest, and the rest are only read for the rows, so that what
-// they change shows once and is read again next time. Also returns the rows
-// and how many submissions there are in all, and the state with the recent
-// ones in it.
+// they change shows once and is read again next time. The digest ends at the newest
+// submission at the latest: with the clock days ahead it would otherwise claim the
+// ones still to come. Also returns the rows and how many submissions there are in
+// all, and the state with the recent ones in it.
 export const advance = (digest, submissions, now) => {
-  const cutoff = Math.max(digest.cutoff, now - SETTLE_SECONDS);
+  const newest = submissions[0]?.creationTimeSeconds ?? 0;
+  const cutoff = Math.max(digest.cutoff, Math.min(now - SETTLE_SECONDS, newest));
   const settled = submissions.filter((item) => item.creationTimeSeconds > digest.cutoff
     && item.creationTimeSeconds <= cutoff);
   const recent = submissions.filter((item) => item.creationTimeSeconds > cutoff);
