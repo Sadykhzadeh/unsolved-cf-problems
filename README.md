@@ -59,7 +59,8 @@ Every problem a Codeforces user has tried and not solved, in one table.
   so an unrated round or a virtual run is covered, and a contest only practised is not.
   A handle that solved everything it tried is offered them too.
   The counter line says how many of the listed problems were never tried.
-  Hovering a problem id says how many problems of its contest are solved.
+  Hovering a problem id says how many problems of its contest are solved, where all of
+  them are known.
 - Shows the unsolved problems by rating as a strip of bars above the list: a
   click on a band keeps only its hundred ratings, and a click on the chosen band
   again clears it. The bands are buttons: Tab reaches the strip once, the arrow keys,

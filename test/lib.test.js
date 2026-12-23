@@ -1703,13 +1703,26 @@ test("upsolve: a problem id says how many problems of its contest the handle has
     { id: 1, creationTimeSeconds: 3, verdict: "OK", passedTestCount: 0, testset: "TESTS", problem: { contestId: 2279, index: "E", name: "Save Me!", tags: [] }, author: { participantType: "CONTESTANT" } },
     { id: 2, creationTimeSeconds: 2, verdict: "OK", passedTestCount: 0, testset: "TESTS", problem: { contestId: 420, index: "C", name: "Bug in Code", rating: 1900, tags: [] }, author: { participantType: "PRACTICE" } },
   ]);
-  const problems = unpackProblemset(packProblemset(fixture("problemset.json").result));
+  // The fixture has some of the problems of each contest: the rest are added here.
+  const rest = (contestId, letters) => [...letters].map((index) => ({ contestId, index, name: `${contestId}${index}`, tags: [] }));
+  const problems = [
+    ...unpackProblemset(packProblemset(fixture("problemset.json").result)),
+    ...rest(2279, "ABC"), ...rest(421, "ABC"), ...rest(1454, "ABCD"),
+  ];
   const progress = contestProgress(problems, solvedFor(state));
   const template = "Solved {solved} of {total} in this contest";
-  assert.equal(contestNote(progress, 2279, template), "Solved 1 of 3 in this contest");
-  assert.equal(contestNote(progress, 421, template), "Solved 1 of 1 in this contest", "solved through its Div. 2 twin");
-  assert.equal(contestNote(progress, 1453, template), "Solved 0 of 1 in this contest");
+  assert.equal(contestNote(progress, 2279, template), "Solved 1 of 6 in this contest");
+  assert.equal(contestNote(progress, 421, template), "Solved 1 of 4 in this contest", "solved through its Div. 2 twin");
+  assert.equal(contestNote(progress, 1454, template), "Solved 0 of 4 in this contest");
   assert.equal(contestNote(progress, 9999, template), "", "no note for a contest the problemset does not list");
+});
+
+test("upsolve: a round whose shared problems are listed under another one gets no wrong total", () => {
+  const listed = (contestId, indices) => indices.map((index) => ({ contestId, index, name: `${contestId}${index}`, tags: [] }));
+  const problems = [
+    ...listed(2287, ["A1", "A2", "B", "C", "D", "E1", "E2"]), ...listed(2288, ["A", "C"]), ...listed(1887, ["B", "C", "D", "E", "F"]),
+  ];
+  assert.deepEqual([...contestProgress(problems, { keys: ["2288|A"], twins: [], starts: [] })], [[2287, { solved: 0, total: 7 }]]);
 });
 
 test("the friend marks count the listed problems the friend solved, and the counter line says so", () => {

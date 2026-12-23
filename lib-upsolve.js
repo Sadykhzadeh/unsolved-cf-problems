@@ -99,18 +99,32 @@ export const unpackProblemset = (packed) => {
   return problems;
 };
 
+// Whether the problemset lists only some of a contest's problems, judged from the indices
+// it lists: the ones shared with another round are listed there (see listedCopies()), and
+// nothing in the list says so. No ordinary round has fewer than four problems, and a problem
+// listed elsewhere can leave a gap between the letters.
+export const isListedInPart = (indices) => {
+  const letters = new Set(indices.map((index) => index[0]));
+  return letters.size < 4 || [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].slice(0, letters.size).some((letter) => !letters.has(letter));
+};
+
 // How many problems of each contest the problemset lists, and how many of them
 // the handle has solved (a parallel-round copy counts, as in solvedCheck()), as a
-// Map from contest id to { solved, total }.
+// Map from contest id to { solved, total }. A contest listed in part is left out, since
+// its total would be wrong.
 export const contestProgress = (problems, solved) => {
   const startOf = new Map(solved.starts);
   const known = solvedCheck(solved);
-  const progress = new Map();
+  const listed = new Map();
   for (const problem of problems) {
-    const entry = progress.get(problem.contestId) ?? { solved: 0, total: 0 };
-    entry.total += 1;
-    if (known(problem, startOf.get(problem.contestId) ?? null)) entry.solved += 1;
-    progress.set(problem.contestId, entry);
+    if (!listed.has(problem.contestId)) listed.set(problem.contestId, []);
+    listed.get(problem.contestId).push(problem);
+  }
+  const progress = new Map();
+  for (const [contestId, own] of listed) {
+    if (isListedInPart(own.map(({ index }) => index))) continue;
+    const start = startOf.get(contestId) ?? null;
+    progress.set(contestId, { solved: own.filter((problem) => known(problem, start)).length, total: own.length });
   }
   return progress;
 };
