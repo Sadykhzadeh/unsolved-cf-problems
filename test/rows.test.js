@@ -72,7 +72,8 @@ test("the rows of one handle are not kept for the next", async () => {
 });
 
 test("the solved counts and the notes on the problem ids reach the rows already on the list", async () => {
-  const problems = HISTORY.map(({ problem }) => problem);
+  const rest = ["B", "C", "D"].map((index) => ({ contestId: 1520, index, name: `Problem 1520${index}`, tags: [] }));
+  const problems = [...HISTORY.map(({ problem }) => problem), ...rest];
   const api = (url) => (url.includes("problemset.problems")
     ? { problems, problemStatistics: [{ contestId: 1520, index: "A", solvedCount: 77 }] }
     : url.includes("user.rating") ? [] : HISTORY);
@@ -82,7 +83,7 @@ test("the solved counts and the notes on the problem ids reach the rows already 
   page.byId("upsolve").click();
   await page.wait(5000);
   assert.equal(cells()[4].textContent, "77");
-  assert.equal(cells()[0].querySelector("a").title, "Solved 0 of 1 in this contest");
+  assert.equal(cells()[0].querySelector("a").title, "Solved 0 of 4 in this contest");
   page.byId("upsolve").click();
   assert.equal(cells()[0].querySelector("a").title, "");
 });

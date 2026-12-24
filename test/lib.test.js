@@ -441,7 +441,7 @@ test("a submission still inside the settling window is read again on the next re
   // Once it is older than the window it is part of the digest.
   const third = advance(second.digest, [failed], NOW + SETTLE_SECONDS + 2 * hour);
   assert.equal(third.digest.count, 1);
-  assert.equal(third.digest.cutoff, NOW + 2 * hour);
+  assert.equal(third.digest.cutoff, failed.creationTimeSeconds);
 });
 
 test("a submission exactly at the settling cutoff is counted once, however often the digest advances", () => {
@@ -1577,11 +1577,25 @@ test("a problem nobody has solved sorts above one the problemset does not count"
 });
 
 test("the problemset's solved counts reach the rows it lists, and a row it does not know keeps none", () => {
-  const problems = [{ contestId: 2, index: "B", solvedCount: 42 }, { contestId: 3, index: "A", solvedCount: 7 }];
-  const rows = [{ contestId: 2, index: "B" }, { contestId: 9, index: "Z" }];
+  const problems = [{ contestId: 2, index: "B", name: "b", solvedCount: 42 }, { contestId: 3, index: "A", name: "a", solvedCount: 7 }];
+  const rows = [{ contestId: 2, index: "B", name: "b" }, { contestId: 9, index: "Z", name: "z" }];
   const counted = attachSolvedCounts(rows, problems);
   assert.equal(counted[0].solvedCount, 42);
   assert.equal(counted[1].solvedCount, undefined);
+});
+
+test("a problem tried in the Div. 2 round takes the solved count of the Div. 1 copy the problemset lists", () => {
+  const problems = [
+    { contestId: 2279, index: "A", name: "Reverse and Double", rating: 1400, solvedCount: 5100 },
+    { contestId: 2281, index: "B", name: "Reverse and Double", rating: 2600, solvedCount: 12 },
+    { contestId: 1200, index: "C", name: "Balanced Subsets", rating: 1700, solvedCount: 900 },
+  ];
+  const count = (row) => attachSolvedCounts([row], problems)[0].solvedCount;
+  assert.equal(count({ contestId: 2280, index: "C", name: "Reverse and Double", rating: 1400 }), 5100);
+  assert.equal(count({ contestId: 2280, index: "C", name: "Reverse and Double" }), 5100, "not rated yet when it was tried");
+  assert.equal(count({ contestId: 2280, index: "C", name: "Reverse and Double", rating: 1900 }), undefined, "another problem of that name");
+  assert.equal(count({ contestId: 2280, index: "D", name: "Balanced Subsets", rating: 1700 }), undefined, "a round far away");
+  assert.equal(count({ contestId: 102280, index: "D", name: "Balanced Subsets", rating: 1700 }), undefined, "the gym has no copies");
 });
 
 test("the age of an attempt is given in its largest whole unit, and never a negative one", () => {
@@ -1689,13 +1703,26 @@ test("upsolve: a problem id says how many problems of its contest the handle has
     { id: 1, creationTimeSeconds: 3, verdict: "OK", passedTestCount: 0, testset: "TESTS", problem: { contestId: 2279, index: "E", name: "Save Me!", tags: [] }, author: { participantType: "CONTESTANT" } },
     { id: 2, creationTimeSeconds: 2, verdict: "OK", passedTestCount: 0, testset: "TESTS", problem: { contestId: 420, index: "C", name: "Bug in Code", rating: 1900, tags: [] }, author: { participantType: "PRACTICE" } },
   ]);
-  const problems = unpackProblemset(packProblemset(fixture("problemset.json").result));
+  // The fixture has some of the problems of each contest: the rest are added here.
+  const rest = (contestId, letters) => [...letters].map((index) => ({ contestId, index, name: `${contestId}${index}`, tags: [] }));
+  const problems = [
+    ...unpackProblemset(packProblemset(fixture("problemset.json").result)),
+    ...rest(2279, "ABC"), ...rest(421, "ABC"), ...rest(1454, "ABCD"),
+  ];
   const progress = contestProgress(problems, solvedFor(state));
   const template = "Solved {solved} of {total} in this contest";
-  assert.equal(contestNote(progress, 2279, template), "Solved 1 of 3 in this contest");
-  assert.equal(contestNote(progress, 421, template), "Solved 1 of 1 in this contest", "solved through its Div. 2 twin");
-  assert.equal(contestNote(progress, 1453, template), "Solved 0 of 1 in this contest");
+  assert.equal(contestNote(progress, 2279, template), "Solved 1 of 6 in this contest");
+  assert.equal(contestNote(progress, 421, template), "Solved 1 of 4 in this contest", "solved through its Div. 2 twin");
+  assert.equal(contestNote(progress, 1454, template), "Solved 0 of 4 in this contest");
   assert.equal(contestNote(progress, 9999, template), "", "no note for a contest the problemset does not list");
+});
+
+test("upsolve: a round whose shared problems are listed under another one gets no wrong total", () => {
+  const listed = (contestId, indices) => indices.map((index) => ({ contestId, index, name: `${contestId}${index}`, tags: [] }));
+  const problems = [
+    ...listed(2287, ["A1", "A2", "B", "C", "D", "E1", "E2"]), ...listed(2288, ["A", "C"]), ...listed(1887, ["B", "C", "D", "E", "F"]),
+  ];
+  assert.deepEqual([...contestProgress(problems, { keys: ["2288|A"], twins: [], starts: [] })], [[2287, { solved: 0, total: 7 }]]);
 });
 
 test("the friend marks count the listed problems the friend solved, and the counter line says so", () => {

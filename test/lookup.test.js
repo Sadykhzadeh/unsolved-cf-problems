@@ -146,6 +146,19 @@ test("a clock set back between two lookups does not hold the second one", async 
   assert.equal(page.byId("tableCaption").textContent, "Problems Petr has tried and not solved");
 });
 
+test("with a clock two days ahead, a refresh still finds what was solved since", async () => {
+  const at = OPENED / 1000;
+  const failed = submission(1520, "A", "WRONG_ANSWER", { at: at - 3600 });
+  const submissions = [failed];
+  const page = await openPage({ search: "?handle=tourist", answer: () => submissions, now: OPENED + 48 * HOUR });
+  assert.deepEqual(page.listed(), ["1520|A"]);
+  submissions.unshift(submission(1520, "A", "OK", { at: at - 60 }));
+  page.byId("refresh").click();
+  await page.wait(2000);
+  assert.equal(page.calls.length, 2);
+  assert.match(page.text("counter"), /^Congratulations/);
+});
+
 const CONTEST = {
   problems: [
     { contestId: 1520, index: "A", name: "Problem 1520A", rating: 1200, tags: ["dp"] },

@@ -471,7 +471,7 @@ const showTagChoice = () => {
 const fillTagFilter = () => {
   const extra = upsolve ? upsolve.extraRows() : byId("upsolve").checked ? null : [];
   state.extra = extra ?? [];
-  if (extra && isFresh(state.savedAt, Date.now(), FRESH_FOR, CLOCK_SLACK)) {
+  if (extra && !upsolve?.reading() && isFresh(state.savedAt, Date.now(), FRESH_FOR, CLOCK_SLACK)) {
     const present = new Set(listRows().flatMap((row) => row.tags));
     chosenTags = chosenTags.filter((tag) => present.has(tag));
     if (!verdictCounts(listRows()).some(([short]) => short === chosenVerdict)) chosenVerdict = "";

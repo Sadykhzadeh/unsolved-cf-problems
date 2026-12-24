@@ -1,6 +1,6 @@
 // The upsolve view's rules: which problems count, what a contest's progress is, and the
 // saved copies of the problem list. Loaded with the view (see upsolve.js), not on a plain lookup.
-import { fillText, hasParallel, problemKey, solvedCheck } from "./lib.js";
+import { PARALLEL_GAP, fillText, hasParallel, problemKey, solvedCheck } from "./lib.js";
 
 // The key the rated contests of a handle are kept under, encoded as the history and
 // friend keys are, so that a handle cannot change the path it is kept at.
@@ -99,18 +99,32 @@ export const unpackProblemset = (packed) => {
   return problems;
 };
 
+// Whether the problemset lists only some of a contest's problems, judged from the indices
+// it lists: the ones shared with another round are listed there (see listedCopies()), and
+// nothing in the list says so. No ordinary round has fewer than four problems, and a problem
+// listed elsewhere can leave a gap between the letters.
+export const isListedInPart = (indices) => {
+  const letters = new Set(indices.map((index) => index[0]));
+  return letters.size < 4 || [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].slice(0, letters.size).some((letter) => !letters.has(letter));
+};
+
 // How many problems of each contest the problemset lists, and how many of them
 // the handle has solved (a parallel-round copy counts, as in solvedCheck()), as a
-// Map from contest id to { solved, total }.
+// Map from contest id to { solved, total }. A contest listed in part is left out, since
+// its total would be wrong.
 export const contestProgress = (problems, solved) => {
   const startOf = new Map(solved.starts);
   const known = solvedCheck(solved);
-  const progress = new Map();
+  const listed = new Map();
   for (const problem of problems) {
-    const entry = progress.get(problem.contestId) ?? { solved: 0, total: 0 };
-    entry.total += 1;
-    if (known(problem, startOf.get(problem.contestId) ?? null)) entry.solved += 1;
-    progress.set(problem.contestId, entry);
+    if (!listed.has(problem.contestId)) listed.set(problem.contestId, []);
+    listed.get(problem.contestId).push(problem);
+  }
+  const progress = new Map();
+  for (const [contestId, own] of listed) {
+    if (isListedInPart(own.map(({ index }) => index))) continue;
+    const start = startOf.get(contestId) ?? null;
+    progress.set(contestId, { solved: own.filter((problem) => known(problem, start)).length, total: own.length });
   }
   return progress;
 };
@@ -136,10 +150,56 @@ export const shareInFlight = (load) => {
   };
 };
 
-// Sets each row's solved count from the problemset, for the rows that are listed.
-// A problem the problemset does not know keeps no count.
+// Finds the copy of a problem that the problemset does list. Codeforces lists a problem
+// shared by two rounds once, as a rule under Div. 1, so a problem met in the Div. 2 round is
+// not there under its own contest. A copy has the same name and rating in a contest numbered
+// close by, as in solvedCheck(); a problem with no rating yet takes the rating of its copy.
+const listedCopies = (problems, wanted) => {
+  const byName = new Map(wanted.map(({ name }) => [name, []]));
+  for (const problem of problems) byName.get(problem.name)?.push(problem);
+  return ({ contestId, name, rating }) => {
+    const near = byName.get(name).filter((copy) => Math.abs(copy.contestId - contestId) <= PARALLEL_GAP);
+    return near.find((copy) => copy.rating === rating) ?? (rating === undefined ? near[0] : undefined);
+  };
+};
+
+// Sets each row's solved count from the problemset, for the rows that are listed, under
+// their own contest or as a copy. A problem the problemset does not know keeps no count.
 export const attachSolvedCounts = (rows, problems) => {
-  const counts = new Map(problems.map((problem) => [problemKey(problem), problem.solvedCount]));
-  for (const row of rows) row.solvedCount = counts.get(problemKey(row));
+  const listed = new Map(problems.map((problem) => [problemKey(problem), problem]));
+  const copyOf = listedCopies(problems, rows.filter((row) => !listed.has(problemKey(row))));
+  for (const row of rows) row.solvedCount = (listed.get(problemKey(row)) ?? copyOf(row))?.solvedCount;
   return rows;
+};
+
+// The contests the problemset lists in part, newest first: the ones whose other problems
+// have to be read from the contest itself. The gym is not in the problemset at all.
+export const contestsInPart = (problems, contestIds) => {
+  const indices = new Map([...contestIds].filter((contestId) => hasParallel({ contestId })).map((contestId) => [contestId, []]));
+  for (const { contestId, index } of problems) indices.get(contestId)?.push(index);
+  return [...indices].filter(([, listed]) => isListedInPart(listed)).map(([contestId]) => contestId).sort((a, b) => b - a);
+};
+
+// The problems of a contest as they are kept between visits, from the submissions made in it.
+export const packContest = (submissions, contestId) => {
+  const problems = new Map();
+  for (const { problem } of submissions) {
+    if (problem?.contestId === contestId) {
+      problems.set(problem.index, [contestId, problem.index, problem.name, problem.rating ?? null, problem.tags ?? [], null]);
+    }
+  }
+  return [...problems.values()].filter(isPackedProblem);
+};
+
+// The problemset with the problems it lacks of the contests read, each with the rating, tags
+// and solved count of the copy that is listed: a contest is read once, often before its
+// problems are rated.
+export const withContests = (problems, contests) => {
+  const listed = new Set(problems.map(problemKey));
+  const missing = unpackProblemset(Object.values(contests).flat()).filter((problem) => !listed.has(problemKey(problem)));
+  const copyOf = listedCopies(problems, missing);
+  return problems.concat(missing.map((problem) => {
+    const { rating, tags, solvedCount } = copyOf(problem) ?? problem;
+    return { ...problem, rating, tags, solvedCount };
+  }));
 };
